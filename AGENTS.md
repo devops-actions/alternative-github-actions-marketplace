@@ -77,6 +77,7 @@ are absent or its lockfile changed.
 | Frontend (`src/frontend`) | `npm run build`; for browser E2E, `npm run test:e2e` with its local app/API prerequisites running |
 | VS Code extension (`vscode-extension`) | `npm run check-types`; `npm run lint`; `npm test`; CI also bundles and packages with `node esbuild.mjs --production` and `npm run package` |
 | MCP server (`src/mcp-server`) | `npm test`; `npm run lint`; CI also builds and starts the Docker image |
+| Action review skill (repository root) | `python tests\github-action-security-review\evaluate.py`; see `tests/github-action-security-review/README.md` for offline semantic evaluation |
 
 Azure Functions production runtime and the Node.js version used by CI and
 deployment workflows are Node.js 22. Some package manifests declare a broader
