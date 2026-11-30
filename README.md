@@ -61,6 +61,32 @@ available from the default branch until merged. See GitHub's
 [skill installation guidance](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/customize-cloud-agent/add-skills)
 for host support and locations.
 
+#### Install with Agent Package Manager
+
+With [Microsoft APM](https://microsoft.github.io/apm/getting-started/installation/),
+initialize a new consumer project for Copilot if it does not already have an
+`apm.yml`. Replace `<reviewed-commit-sha>` with the full 40-character commit
+SHA of a reachable revision containing this skill:
+
+```shell
+apm init -y --target copilot
+apm install 'devops-actions/alternative-github-actions-marketplace/.github/skills/github-action-security-review#<reviewed-commit-sha>' --target copilot
+```
+
+For an existing APM project, omit `apm init` and add the dependency with the
+install command. APM records the reference in `apm.yml`, locks the resolved
+commit and file hashes in `apm.lock.yaml`, and deploys the skill for Copilot at
+`.agents/skills/github-action-security-review/`. Commit the manifest and
+lockfile; teammates can restore them with `apm install --frozen --target copilot`.
+To update, review the new revision and change the pinned SHA deliberately. A
+pin records the selected content; it is not a security guarantee. See APM's
+[package references](https://microsoft.github.io/apm/consumer/install-packages/)
+and [target locations](https://microsoft.github.io/apm/consumer/choose-harnesses/).
+
+This installs directly from Git, not a skill registry. The selected commit must
+be accessible and contain the skill; use a reviewed merged commit for a durable
+default-branch reference after this change is merged.
+
 Invoke it with a target and revision, for example: "Use
 github-action-security-review to review this action repository at the checked-out
 commit, offline; do not execute its code." The [offline evaluation suite](tests/github-action-security-review/README.md)
