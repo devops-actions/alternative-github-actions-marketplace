@@ -49,6 +49,9 @@ The [review skill](.github/skills/github-action-security-review/SKILL.md) helps
 inspect JavaScript, composite and Docker action implementations, dependencies,
 network flows, caller permissions and footprint. It defaults to static,
 read-only inspection and does not authorize network access or execute target code.
+Reports compare documented access claims with implementation, summarize verified
+findings separately from uncertainties, and offer applicable dependency-scan
+options for user approval rather than running them automatically.
 
 This [repository](https://github.com/devops-actions/alternative-github-actions-marketplace)
 is the canonical source, not an automatic organization-wide installation or

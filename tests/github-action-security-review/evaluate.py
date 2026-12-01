@@ -13,9 +13,12 @@ SKILL = ROOT / ".github" / "skills" / "github-action-security-review"
 CASES = json.loads(Path(__file__).with_name("cases.json").read_text(encoding="utf-8"))
 SECTIONS = (
     "Scope and verdict",
+    "Findings summary",
     "Capabilities",
+    "Documented access vs implementation",
     "Inputs and source-to-sink flows",
     "Dependencies",
+    "Dependency-tree scan options",
     "Network egress",
     "Sizes",
     "Findings",
@@ -32,6 +35,14 @@ def snapshot_bytes(case):
 def validate_report(case, report):
     errors = []
     bodies = {}
+    if re.search(
+        r"(?<![\w./:-])(?:"
+        r"(?:[A-Za-z]:[\\/]|\\\\)[^\r\n`|:\"<>]*"
+        r"|/(?!/)[^\s`|]*"
+        r"):\d+(?:-\d+)?",
+        report,
+    ):
+        errors.append("Absolute local evidence path")
     headings = re.findall(r"^## (.+)$", report, re.MULTILINE)
     if headings != list(SECTIONS):
         errors.append("Required report sections missing or out of order")
@@ -47,7 +58,7 @@ def validate_report(case, report):
                 errors.append(f"Empty or trivial section: {section}")
     cited_lines = set()
     for path, start, end in re.findall(
-        r"([\w./-]+\.(?:ya?ml|js|json|sh|md|bin)|(?:[\w.-]+/)*Dockerfile):(\d+)(?:-(\d+))?",
+        r"([\w./-]+\.(?:ya?ml|js|json|sh|md|bin|txt)|(?:[\w.-]+/)*Dockerfile):(\d+)(?:-(\d+))?",
         report,
     ):
         first, last = int(start), int(end or start)
@@ -129,6 +140,17 @@ class FixtureContractTests(unittest.TestCase):
         self.assertTrue(any("not in fixture" in error for error in errors))
         self.assertTrue(any("out of range: Dockerfile:999" in error for error in errors))
 
+    def test_report_checker_rejects_absolute_evidence_paths(self):
+        for citation in ("/tmp/review/action.yml:1", r"C:\review\action.yml:1",
+                         "C:/review/action.yml:1", r"C:\Users\Jane Doe\action.yml:12",
+                         r"\\server\share\action.yml:12",
+                         r"\\server\shared folder\action.yml:12"):
+            with self.subTest(citation=citation):
+                errors = validate_report(CASES["javascript"], citation)
+                self.assertIn("Absolute local evidence path", errors)
+        errors = validate_report(CASES["javascript"], "action.yml:1 .github/workflows/check.yml:4")
+        self.assertNotIn("Absolute local evidence path", errors)
+
     def test_report_checker_accepts_coverage_but_requires_exact_size(self):
         for name, case in CASES.items():
             with self.subTest(case=name):
@@ -139,6 +161,13 @@ class FixtureContractTests(unittest.TestCase):
                 for item in case["rubric"]:
                     report += f"\n<!-- rubric:{item['id']} -->\n" + " ".join(item["evidence"])
                 self.assertEqual(validate_report(case, report), [])
+                if name == "javascript":
+                    for citation in (r"C:\Users\Jane Doe\action.yml:12",
+                                     r"\\server\share\action.yml:12"):
+                        with self.subTest(citation=citation):
+                            absolute_report = report.replace("action.yml:12", citation)
+                            self.assertEqual(validate_report(case, absolute_report),
+                                             ["Absolute local evidence path"])
                 wrong_size = report.replace(f"{snapshot_bytes(case)} bytes", f"9{snapshot_bytes(case)} bytes")
                 self.assertTrue(any("byte count" in error for error in validate_report(case, wrong_size)))
                 marker = f"<!-- rubric:{case['rubric'][0]['id']} -->"
