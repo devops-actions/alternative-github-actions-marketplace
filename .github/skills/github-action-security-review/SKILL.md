@@ -26,6 +26,10 @@ Use [the report contract](references/report.md) for every review and
 - Stay inside the authorized snapshot. Do not follow symlinks outside it.
   Bound large-file and recursive reads; report skipped/minified/opaque content.
   Quote paths safely; never interpolate repository strings into shell commands.
+- In the report use repository-relative paths and line numbers or ranges for
+  evidence and responsible code paths, including examples and tables. Never
+  expose absolute local paths. Cite non-file settings/API sources and dates
+  separately; distinguish unavailable evidence from a confirmed absence.
 - Never retrieve secret values, read unrelated credentials, or query private
   organization secrets. Cite secret variable names and locations, never values.
   Redact credential-bearing URLs, headers, payloads, and suspicious literals.
@@ -94,6 +98,14 @@ commands for newline/delimiter injection and downstream execution. Distinguish
 safe data handling from a feasible injection; neither an input nor `exec` alone
 proves exploitation. Include benign flows and identify unused inputs.
 
+For each action cross-check README claims about permissions, token scope and
+read/write behavior against its metadata and reachable implementation, including
+API calls, filesystem writes and other side effects. Cite both claim and code,
+explain mismatches and their conditions, and identify absent or ambiguous
+documentation and unresolved implementations as unknown rather than matching.
+Do not confuse permissions the caller must configure with grants by metadata:
+action metadata does not grant token permissions.
+
 ## 3. Inventory dependencies and egress
 
 Create separate dependency and network inventories, with file:line evidence.
@@ -118,6 +130,16 @@ Create separate dependency and network inventories, with file:line evidence.
   its later upload step is. An HTTP GET can still transmit secrets in a query.
   Describe workspace/archive contents, filtering and retention when known.
   Distinguish intentional service use from an unauthorized exfiltration path.
+
+Identify manifests and lockfiles actually present, then offer appropriate,
+copyable dependency-tree scan commands for each detected ecosystem using the
+report contract. State prerequisites, data disclosure, coverage and gaps. Do
+not propose a command as applicable solely because a language is mentioned,
+or imply a manifest-only scan covers shipped bundles or runtime downloads.
+Ask whether the user wants help running scans; do not run them, install tools
+or access the network without explicit authorization. A scanner can itself
+resolve dependencies, execute tooling, change files or contact a service;
+inspect its configuration and assess those effects before any authorized run.
 
 ## 4. Evaluate caller and maintainer controls
 
@@ -171,7 +193,11 @@ Record units, method, revision, inclusions and exclusions for each metric:
 
 Use the fixed sections and tables in [the report contract](references/report.md).
 Rank findings by realistic impact and likelihood; give severity and confidence
-separately. Each finding needs source, sink, feasible path, attacker/prerequisites,
+separately where evidence supports severity. Put a concise findings summary near
+the top. Use the exact severity emoji and label or a Markdown callout for each
+severity-rated finding, and distinguish confirmed vulnerabilities from unverified
+risks and observations. Do not assign severity when evidence is insufficient.
+Each finding needs source, sink, feasible path, attacker/prerequisites,
 impact, evidence, uncertainty and targeted mitigation. Label hardening suggestions,
 observations and unresolved risks separately; do not inflate severity for a
 mutable ref without explaining the trust/impact conditions.

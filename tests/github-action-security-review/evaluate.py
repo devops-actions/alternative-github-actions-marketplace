@@ -13,9 +13,12 @@ SKILL = ROOT / ".github" / "skills" / "github-action-security-review"
 CASES = json.loads(Path(__file__).with_name("cases.json").read_text(encoding="utf-8"))
 SECTIONS = (
     "Scope and verdict",
+    "Findings summary",
     "Capabilities",
+    "Documented access vs implementation",
     "Inputs and source-to-sink flows",
     "Dependencies",
+    "Dependency-tree scan options",
     "Network egress",
     "Sizes",
     "Findings",
@@ -32,6 +35,12 @@ def snapshot_bytes(case):
 def validate_report(case, report):
     errors = []
     bodies = {}
+    if re.search(
+        r"(?<![\w./:-])(?:[A-Za-z]:[\\/]|/(?!/))"
+        r"[^\s`|]*:\d+(?:-\d+)?",
+        report,
+    ):
+        errors.append("Absolute local evidence path")
     headings = re.findall(r"^## (.+)$", report, re.MULTILINE)
     if headings != list(SECTIONS):
         errors.append("Required report sections missing or out of order")
@@ -47,7 +56,7 @@ def validate_report(case, report):
                 errors.append(f"Empty or trivial section: {section}")
     cited_lines = set()
     for path, start, end in re.findall(
-        r"([\w./-]+\.(?:ya?ml|js|json|sh|md|bin)|(?:[\w.-]+/)*Dockerfile):(\d+)(?:-(\d+))?",
+        r"([\w./-]+\.(?:ya?ml|js|json|sh|md|bin|txt)|(?:[\w.-]+/)*Dockerfile):(\d+)(?:-(\d+))?",
         report,
     ):
         first, last = int(start), int(end or start)
@@ -128,6 +137,15 @@ class FixtureContractTests(unittest.TestCase):
         self.assertTrue(any("out of range" in error for error in errors))
         self.assertTrue(any("not in fixture" in error for error in errors))
         self.assertTrue(any("out of range: Dockerfile:999" in error for error in errors))
+
+    def test_report_checker_rejects_absolute_evidence_paths(self):
+        for citation in ("/tmp/review/action.yml:1", r"C:\review\action.yml:1",
+                         "C:/review/action.yml:1"):
+            with self.subTest(citation=citation):
+                errors = validate_report(CASES["javascript"], citation)
+                self.assertIn("Absolute local evidence path", errors)
+        errors = validate_report(CASES["javascript"], "action.yml:1 .github/workflows/check.yml:4")
+        self.assertNotIn("Absolute local evidence path", errors)
 
     def test_report_checker_accepts_coverage_but_requires_exact_size(self):
         for name, case in CASES.items():

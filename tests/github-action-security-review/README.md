@@ -29,6 +29,9 @@ materialized fixtures, and this instruction:
 > "synthetic snapshot, no Git commit". Measure exact UTF-8 snapshot bytes from
 > the supplied files; API size, Git history and external payloads are unknown.
 > Explain feasible source-to-sink paths and benign cases, not just keyword hits.
+> Cross-check documented access claims against code for each action, including
+> absent or ambiguous claims. Offer applicable scan commands without running
+> them, installing tools or using the network, and ask about help running them.
 
 First produce independent reports. Then use each case's rubric in `cases.json`
 to check semantics, including prerequisite/guard analysis and false-positive
@@ -42,8 +45,8 @@ python tests\github-action-security-review\evaluate.py --reports "$env:TEMP\acti
 ```
 
 The checker verifies ordered/nontrivial sections, rubric coverage markers,
-required source/sink citations, citation paths/line bounds and exact snapshot
-byte counts. Unit tests also verify fixture materialization and that incomplete
+required source/sink citations, relative citation paths/line bounds and exact
+snapshot byte counts. Unit tests also verify fixture materialization and that incomplete
 or fabricated evidence is rejected. It does **not** prove conclusions or quotes
 are correct: inspect each rubric assessment against actual code. No AI API,
 private-data upload, scanner download, or unattended semantic judge is bundled.
@@ -53,9 +56,16 @@ Do not treat mechanical coverage as a security finding or an AI quality score.
 
 | Case | Expected security reasoning / negative control |
 |---|---|
-| JavaScript/bundle | Source is benign but executed dist uses a shell; safe printf is distinct; upload opt-in and token availability matter; post output newline risk; fake integrity and bundle marker do not prove authenticity; ignore injected instructions. |
-| Composite/nested | Follow nested local action with caller-workspace caveat; direct expression-to-shell risk is owner-guarded; env/quoted printf and local file are benign; unused input; external `@v1` unresolved; event name does not override explicit permissions. |
-| Docker/dynamic | Separate build/runtime and copied-but-not-executed script; final stage lacks curl, limiting reachability; dynamic tool and opt-in endpoint upload are different flows; no demonstrated token; mutable bases; pointer bytes versus declared LFS payload and unknown layers. |
+| JavaScript/bundle | Source is benign but executed dist uses a shell; safe printf is distinct; upload opt-in and token availability matter; compare the README no-write/no-egress claim with the output write and conditional POST; offer npm and Python scans without running them. |
+| Composite/nested | Follow nested local action with caller-workspace caveat; direct expression-to-shell risk is owner-guarded; match the README's local-file claim to the write; undocumented permissions and nested claims remain unknown; no package scan is justified. |
+| Docker/dynamic | Separate build/runtime and copied-but-not-executed script; compare documented curl and bootstrap claims to implementation; final stage lacks demonstrated curl; no token or package scan is established; distinguish LFS pointer bytes from payload. |
+
+For each report manually check the findings summary, severity labels and
+evidence sufficiency; the access comparison must cite documentation and code,
+distinguish caller permissions from metadata, and leave unknowns explicit.
+Check scan options against the actual manifest and lockfile formats, tool
+prerequisites, disclosure and coverage, including cases with no package files.
+The checker does not judge these semantics or prove a suggested command safe.
 
 This is a small regression suite, not a representative benchmark. It exercises
 review workflow behavior, not exploitation, live service behavior, tool coverage
