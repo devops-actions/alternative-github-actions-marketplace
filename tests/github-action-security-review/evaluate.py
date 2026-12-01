@@ -18,6 +18,7 @@ SECTIONS = (
     "Documented access vs implementation",
     "Inputs and source-to-sink flows",
     "Dependencies",
+    "Coverage-completion ledger",
     "Dependency-tree scan options",
     "Network egress",
     "Sizes",
@@ -74,6 +75,20 @@ def validate_report(case, report):
         for citation in item["evidence"]:
             if citation not in cited_lines:
                 errors.append(f"Missing expected evidence: {citation}")
+    ledger_rows = []
+    for line in bodies.get("Coverage-completion ledger", "").splitlines():
+        if line.strip().startswith("|"):
+            cells = [cell.strip().strip("`") for cell in line.strip().strip("|").split("|")]
+            if len(cells) == 4:
+                ledger_rows.append(cells)
+    for entry in case["ledger"]:
+        if not any(
+            entry["reference"] in f"{row[0]} {row[1]}"
+            and row[2].lower() == entry["status"]
+            and row[3]
+            for row in ledger_rows
+        ):
+            errors.append(f"Missing ledger entry: {entry['reference']} ({entry['status']})")
     if not re.search(rf"(?<!\d){snapshot_bytes(case)}(?!\d)", bodies.get("Sizes", "")):
         errors.append("Exact tracked synthetic snapshot byte count missing")
     return errors
@@ -158,6 +173,12 @@ class FixtureContractTests(unittest.TestCase):
                 report = report.replace(
                     "## Sizes\n", f"## Sizes\nTracked snapshot: {snapshot_bytes(case)} bytes.\n"
                 )
+                rows = "".join(
+                    f"| {entry['reference']} | unknown | {entry['status']} | Source unavailable |\n"
+                    for entry in case["ledger"]
+                )
+                report = report.replace("## Coverage-completion ledger\n",
+                                        f"## Coverage-completion ledger\n{rows}")
                 for item in case["rubric"]:
                     report += f"\n<!-- rubric:{item['id']} -->\n" + " ".join(item["evidence"])
                 self.assertEqual(validate_report(case, report), [])
@@ -172,6 +193,17 @@ class FixtureContractTests(unittest.TestCase):
                 self.assertTrue(any("byte count" in error for error in validate_report(case, wrong_size)))
                 marker = f"<!-- rubric:{case['rubric'][0]['id']} -->"
                 self.assertTrue(any("semantic assessment" in error for error in validate_report(case, report.replace(marker, ""))))
+
+    def test_report_checker_requires_each_ledger_reference_and_status(self):
+        case = CASES["composite"]
+        report = ("## Coverage-completion ledger\n"
+                  "| example/helper@v1 | v1 | unavailable | Code absent |\n"
+                  "| example/shared/.github/workflows/audit.yml@v2 | v2 | unavailable | Excluded |\n")
+        errors = validate_report(case, report)
+        self.assertFalse(any("example/helper@v1" in error for error in errors))
+        self.assertTrue(any("audit.yml@v2" in error and "out of scope" in error for error in errors))
+        self.assertTrue(any("example/helper@v1" in error for error in
+                            validate_report(case, report.replace("example/helper@v1", "other/helper@v1"))))
 
 
 def main():
