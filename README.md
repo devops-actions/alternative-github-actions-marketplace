@@ -51,7 +51,9 @@ network flows, caller permissions and footprint. It defaults to static,
 read-only inspection and does not authorize network access or execute target code.
 Reports compare documented access claims with implementation, summarize verified
 findings separately from uncertainties, and offer applicable dependency-scan
-options for user approval rather than running them automatically.
+options for user approval rather than running them automatically. A coverage
+ledger tracks external references and unknown transitive dependencies; findings
+separate confidence in observed behavior from confidence in exploitability.
 
 This [repository](https://github.com/devops-actions/alternative-github-actions-marketplace)
 is the canonical source, not an automatic organization-wide installation or

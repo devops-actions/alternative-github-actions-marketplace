@@ -60,6 +60,19 @@ Connect source and sink citations rather than listing disconnected grep matches.
 Include recursive uses, package trees, binaries/images/installers, opaque code,
 bundle/source divergence and unknown advisory status. Do not invent CVEs.
 
+## Coverage-completion ledger
+
+| Parent / reference | Requested / resolved ref | Status | Reason / evidence |
+|---|---|---|---|
+
+List every discoverable external action, reusable workflow and direct or
+transitive dependency separately, including refs in inspected external code.
+Use exactly `inspected`, `unavailable` or `out of scope` for the status and
+give the reason and repository-relative evidence. Differentiate a known ref
+from an inspected implementation. Record opaque or missing dependency trees as
+unknown frontiers; do not suggest undiscoverable transitives were enumerated.
+State the scope and whether the ledger is complete for discoverable refs.
+
 ## Dependency-tree scan options
 
 List detected manifests and lockfiles with repository-relative evidence. Offer
@@ -99,9 +112,13 @@ images/runner footprint. Unknown is preferable to a made-up size.
 ## Findings
 
 Order by risk. Each finding has an ID, title, kind (confirmed vulnerability,
-unverified conditional risk, hardening or observation), confidence
-(high/medium/low), source, path/sink, prerequisites/guards, impact, exact
-evidence, uncertainty and targeted fix where applicable. Assign a severity
+unverified conditional risk, hardening or observation), behavior confidence
+(high/medium/low), exploitability confidence (high/medium/low or unknown),
+source, path/sink, prerequisites/guards, impact, exact evidence, uncertainty
+and targeted fix where applicable. Explain both confidence assessments:
+confidence in observed behavior is not confidence in exploitation. If an
+unsafe downstream sink, attacker control, impact or necessary condition has
+not been established, explicitly report exploitability as unknown. Assign a severity
 only when evidence supports it; otherwise explicitly say severity is
 unassessed and explain the missing evidence. For each severity-rated finding
 use a Markdown callout or the exact label `🔴 CRITICAL`, `🟠 HIGH`, `🟡 MEDIUM`

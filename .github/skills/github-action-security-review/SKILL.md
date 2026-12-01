@@ -110,6 +110,14 @@ action metadata does not grant token permissions.
 
 Create separate dependency and network inventories, with file:line evidence.
 
+- Maintain a coverage-completion ledger for every discovered external action,
+  reusable workflow and direct or transitive dependency reference, including
+  references in inspected external implementations. Record its identity,
+  requested and resolved ref when known, parent, coverage status (inspected,
+  unavailable or out of scope), reason and evidence. Enumerate all discoverable
+  refs even when their code is not inspected; if an opaque implementation or
+  missing lockfile prevents enumeration of further transitives, record that
+  unknown frontier explicitly rather than calling the inventory complete.
 - Dependencies: direct/transitive, recursive `uses`, runtime/build/test-only,
   vendored/bundled versus downloaded on demand; include package lifecycle scripts,
   binaries, images, OS packages and remote scripts. Record declared/resolved ref,
@@ -201,6 +209,12 @@ Each finding needs source, sink, feasible path, attacker/prerequisites,
 impact, evidence, uncertainty and targeted mitigation. Label hardening suggestions,
 observations and unresolved risks separately; do not inflate severity for a
 mutable ref without explaining the trust/impact conditions.
+
+For each finding report confidence in the observed behavior separately from
+confidence in exploitability, with evidence and rationale for each. If a
+downstream sink, attacker control, prerequisites or impact cannot be established,
+say exploitability is unknown; high confidence in an observed behavior does not
+establish a vulnerability or justify a severity by itself.
 
 Verify cited lines belong to the reviewed revision. Recheck every asserted
 upload, input flow and privilege claim against executable code. Include negative
