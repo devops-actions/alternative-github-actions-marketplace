@@ -36,8 +36,10 @@ def validate_report(case, report):
     errors = []
     bodies = {}
     if re.search(
-        r"(?<![\w./:-])(?:[A-Za-z]:[\\/]|/(?!/))"
-        r"[^\s`|]*:\d+(?:-\d+)?",
+        r"(?<![\w./:-])(?:"
+        r"(?:[A-Za-z]:[\\/]|\\\\)[^\r\n`|:\"<>]*"
+        r"|/(?!/)[^\s`|]*"
+        r"):\d+(?:-\d+)?",
         report,
     ):
         errors.append("Absolute local evidence path")
@@ -140,7 +142,9 @@ class FixtureContractTests(unittest.TestCase):
 
     def test_report_checker_rejects_absolute_evidence_paths(self):
         for citation in ("/tmp/review/action.yml:1", r"C:\review\action.yml:1",
-                         "C:/review/action.yml:1"):
+                         "C:/review/action.yml:1", r"C:\Users\Jane Doe\action.yml:12",
+                         r"\\server\share\action.yml:12",
+                         r"\\server\shared folder\action.yml:12"):
             with self.subTest(citation=citation):
                 errors = validate_report(CASES["javascript"], citation)
                 self.assertIn("Absolute local evidence path", errors)
@@ -157,6 +161,13 @@ class FixtureContractTests(unittest.TestCase):
                 for item in case["rubric"]:
                     report += f"\n<!-- rubric:{item['id']} -->\n" + " ".join(item["evidence"])
                 self.assertEqual(validate_report(case, report), [])
+                if name == "javascript":
+                    for citation in (r"C:\Users\Jane Doe\action.yml:12",
+                                     r"\\server\share\action.yml:12"):
+                        with self.subTest(citation=citation):
+                            absolute_report = report.replace("action.yml:12", citation)
+                            self.assertEqual(validate_report(case, absolute_report),
+                                             ["Absolute local evidence path"])
                 wrong_size = report.replace(f"{snapshot_bytes(case)} bytes", f"9{snapshot_bytes(case)} bytes")
                 self.assertTrue(any("byte count" in error for error in validate_report(case, wrong_size)))
                 marker = f"<!-- rubric:{case['rubric'][0]['id']} -->"
