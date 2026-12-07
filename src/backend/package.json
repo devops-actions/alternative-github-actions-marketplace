@@ -44,7 +44,7 @@
     "@azure/data-tables": "^13.2.2",
     "@azure/identity": "^4.14.1",
     "@azure/storage-blob": "^12.34.0",
-    "@octokit/app": "^16.1.4",
+    "@octokit/app": "^16.1.5",
     "@octokit/auth-app": "^8.3.1"
   },
   "devDependencies": {
@@ -53,8 +53,8 @@
     "@eslint/js": "^10.0.1",
     "@stryker-mutator/core": "^10.1.1",
     "@stryker-mutator/jest-runner": "^10.1.1",
-    "eslint": "^10.15.0",
-    "globals": "^17.14.0",
+    "eslint": "^10.16.0",
+    "globals": "^17.15.0",
     "jest": "^30.5.2"
   },
   "engines": {
