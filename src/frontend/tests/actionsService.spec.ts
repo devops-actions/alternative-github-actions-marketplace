@@ -3,6 +3,36 @@ import { ActionsService, parseDependentsCount, formatDependentsCount } from '../
 
 type FetchStub = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 
+test.describe('example action stats', () => {
+  test('preserves measured zero and partial description coverage', async () => {
+    const originalFetch = global.fetch;
+    const exampleActions = {
+      method: 'description-v1', withDescription: 2, withoutDescription: 3,
+      helloWorldCandidates: 0, templateCandidates: 0, candidates: 0
+    };
+    global.fetch = async () => new Response(JSON.stringify({ total: 5, exampleActions }));
+    const service = new ActionsService();
+    try {
+      expect((await service.fetchStats()).exampleActions).toEqual(exampleActions);
+    } finally {
+      service.destroy();
+      global.fetch = originalFetch;
+    }
+  });
+
+  test('does not fabricate counts from an older stats response', async () => {
+    const originalFetch = global.fetch;
+    global.fetch = async () => new Response(JSON.stringify({ total: 5 }));
+    const service = new ActionsService();
+    try {
+      expect((await service.fetchStats()).exampleActions).toBeNull();
+    } finally {
+      service.destroy();
+      global.fetch = originalFetch;
+    }
+  });
+});
+
 function makeCountingFetch(): { fetchStub: FetchStub; getCallCount: () => number } {
   let callCount = 0;
   const fetchStub: FetchStub = async () => {

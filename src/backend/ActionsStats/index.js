@@ -3,6 +3,7 @@ const { withCorsHeaders } = require('../lib/cors');
 const { readCache, writeCache } = require('../lib/statsCache');
 const { cacheControlHeaders } = require('../lib/cacheHeaders');
 const { computeStats } = require('../lib/computeStats');
+const { METHOD } = require('../lib/exampleActionStats');
 
 const CACHE_MAX_AGE_SECONDS = 300; // 5 minutes
 
@@ -51,7 +52,9 @@ module.exports = async function actionsStats(context, req) {
     const { total, byType, verified, archived, withOssf } = stats;
     context.log(`ActionsStats: total=${total}, verified=${verified}, archived=${archived}, withOssf=${withOssf}, table=${tableUrl}, fromCache=${fromCache}`);
 
-    const payload = { total, byType, verified, archived, withOssf };
+    const exampleActions = stats.exampleActions && stats.exampleActions.method === METHOD
+      ? stats.exampleActions : null;
+    const payload = { total, byType, verified, archived, withOssf, exampleActions };
 
     context.res = {
       status: 200,

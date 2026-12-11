@@ -1,5 +1,6 @@
 const actionsUpsert = require('../ActionsUpsert/index');
 const { ErrorCodes } = require('../lib/errorResponse');
+const { emptyExampleActionStats } = require('../lib/exampleActionStats');
 
 jest.mock('../lib/tableStorage');
 
@@ -22,12 +23,40 @@ describe('ActionsUpsert error handling', () => {
       updateEntity: jest.fn()
     };
 
-    const { getTableClient } = require('../lib/tableStorage');
+    const { getTableClient, getActionEntity } = require('../lib/tableStorage');
+    getActionEntity.mockReset();
     getTableClient.mockReturnValue(mockTableClient);
   });
 
   afterEach(() => {
     jest.clearAllMocks();
+  });
+
+  it.each([true, false])('patches example coverage only for an initialized cache (initialized=%s)', async (initialized) => {
+    const { getActionEntity } = require('../lib/tableStorage');
+    const payload = { owner: 'test', name: 'example', description: 'Hello World' };
+    getActionEntity.mockResolvedValue({
+      PayloadJson: JSON.stringify({ ...payload, description: null }), PayloadHash: 'old', etag: '"old"'
+    });
+    const stats = {
+      total: 1, byType: {}, verified: 0, archived: 0, withOssf: 0,
+      ...(initialized ? { exampleActions: { ...emptyExampleActionStats(), withoutDescription: 1 } } : {})
+    };
+    mockTableClient.getEntity.mockResolvedValue({
+      partitionKey: 'statsCache', rowKey: 'aggregate', etag: '"cache"',
+      CacheJson: JSON.stringify({ stats })
+    });
+    mockTableClient.updateEntity.mockResolvedValue({});
+    await actionsUpsert(mockContext, { method: 'POST', body: payload });
+    // The incremental patch is intentionally asynchronous to the upload response.
+    await new Promise(resolve => setImmediate(resolve));
+    expect(mockContext.res.status).toBe(200);
+    const cacheWrite = mockTableClient.updateEntity.mock.calls.find(([entity]) => entity.CacheJson);
+    expect(cacheWrite).toBeDefined();
+    const updated = JSON.parse(cacheWrite[0].CacheJson).stats;
+    expect(updated.exampleActions).toEqual(initialized ? {
+      ...emptyExampleActionStats(), withDescription: 1, helloWorldCandidates: 1, candidates: 1
+    } : undefined);
   });
 
   describe('validation errors', () => {

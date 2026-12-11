@@ -4,6 +4,7 @@ const { ErrorCodes, createErrorResponse, extractErrorDetails, logErrorDetails } 
 const { withCorsHeaders } = require('../lib/cors');
 const { patchCache } = require('../lib/statsCache');
 const { prepareActionEntity, readActionPayload } = require('../lib/actionPayloadStore');
+const { METHOD, updateExampleActionStats } = require('../lib/exampleActionStats');
 
 async function fetchExisting(tableClient, partitionKey, rowKey) {
   return getActionEntity(partitionKey, rowKey, { tableClient });
@@ -101,6 +102,11 @@ async function updateStatsCache(tableClient, record, existing, result) {
 
     if (newHasOssf !== oldHasOssf) {
       stats.withOssf = Math.max(0, (stats.withOssf || 0) + (newHasOssf ? 1 : -1));
+    }
+
+    // Legacy caches need a full warmup; a single upload cannot infer coverage.
+    if (result.updated && stats.exampleActions && stats.exampleActions.method === METHOD) {
+      stats.exampleActions = updateExampleActionStats(stats.exampleActions, newPayload, oldPayload);
     }
 
     const updatedStatus = statusTotals ? { ...statusTotals } : null;

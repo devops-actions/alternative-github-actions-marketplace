@@ -69,3 +69,61 @@ existing HTTP uploaders require no package or checks-repository change.
 - Batch API (`POST /api/ActionsUpsert/batch`) to handle up to 100 records per call using `TableTransactionAction` for grouped updates.
 - Secondary cache (Redis) to accelerate read-heavy search once the dataset grows beyond memory-friendly sizes.
 - Scheduled job to purge stale records or archive payload history to Blob Storage for audit trails.
+
+## Example Action Metrics (December 2026)
+
+The About dashboard reports **metadata candidates**, not confirmed template
+copies or a measure of implementation quality. It uses the existing top-level
+`description`, parsed from `action.yml` / `action.yaml` by
+`rajbos/actions-marketplace-checks`'s `.github/workflows/repoInfo.ps1`
+(`GetActionType`). No uploader or stored-record contract changes are needed.
+
+`GET /api/actions/stats` adds nullable `exampleActions`:
+`{ method: "description-v1", withDescription, withoutDescription,
+helloWorldCandidates, templateCandidates, candidates }`. All counters are
+integers over successfully hydrated stored action rows, including archived
+repositories, excluding the stats partition and malformed inline JSON, just as
+the existing stats total does. Blob hydration failures still fail explicitly.
+This is the ingested dataset, not necessarily all current Marketplace listings.
+
+Rules for `description-v1`:
+
+- Non-empty string descriptions are evaluated; absent, blank, null, or non-string
+  descriptions are unknown and counted in `withoutDescription`.
+- Case and repeated whitespace are normalized; trailing periods and exclamation
+  marks are ignored.
+- `helloWorldCandidates` matches the words `hello world` separated by whitespace
+  or greeting punctuation (comma, exclamation/question mark, underscore, hyphen),
+  or the exact description `Greet someone and record the time`.
+- `templateCandidates` matches the exact description `Provide a description here`.
+- `candidates` counts the union once per stored action. Names, fork status, repo
+  size, action type, and security fields are not evidence of a copy.
+
+Reference descriptions were verified on December 11, 2026 against `action.yml` in
+[`actions/hello-world-docker-action`](https://github.com/actions/hello-world-docker-action/blob/8bcd8e1af3c095561f1043123848fc8b2db0f189/action.yml),
+[`actions/hello-world-javascript-action`](https://github.com/actions/hello-world-javascript-action/blob/79ac0da13ee392da3fdd151813d5ce4658cb7e27/action.yml),
+[`actions/typescript-action`](https://github.com/actions/typescript-action/blob/57b9acc0d972b482f0db345fa09703f3612fda95/action.yml), and
+[`actions/javascript-action`](https://github.com/actions/javascript-action/blob/1fead38ed9c0cc1cee241ecea2e5b3e28772eab6/action.yml).
+The named method freezes these rules; future reference changes do not silently
+alter the metric. These indicators can produce both false positives (useful
+implementations retaining example text) and false negatives (copies with edited
+descriptions). Non-matches are not classified as original implementations.
+
+`StatsWarmup` recomputes these counts in the existing eight-hour scan, and
+`ActionsUpsert` applies description deltas to initialized caches. Legacy caches
+return `exampleActions: null` until recomputed; requests do not start extra scans
+just to migrate the cache. The existing explicit `refresh=true` remains available
+to operators. The overview snapshot and versions feed are unchanged, and this
+metric never hides Actions or publishes source/security details.
+
+**Dependency for confirmed copies:** `rajbos/actions-marketplace-checks` must
+add a source comparison stage alongside `GetActionType`, resolving each action's
+actual implementation entrypoint and comparing it with pinned, versioned
+TypeScript/JavaScript/Docker examples, without executing untrusted code.
+It must distinguish inspected non-matches from unreadable/uninspected actions
+and emit reference revision, target revision, matched files/hashes, method
+version, and observation time. Historical templates and semantic adaptations
+need explicitly defined rules; template ancestry or a description alone cannot
+establish an unchanged implementation. This requires coordinated upstream
+schema/collector work and backfill before this repository can aggregate a
+confirmed-copy measure. No cross-repository contract is introduced here.

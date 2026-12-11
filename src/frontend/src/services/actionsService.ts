@@ -379,7 +379,9 @@ export class ActionsService {
           byType: data?.byType || {},
           verified: Number(data?.verified) || 0,
           archived: Number(data?.archived) || 0,
-          withOssf: Number(data?.withOssf) || 0
+          withOssf: Number(data?.withOssf) || 0,
+          exampleActions: data?.exampleActions?.method === 'description-v1'
+            ? data.exampleActions : null
         };
         this.stats = stats;
         this.lastStatsFetch = now;

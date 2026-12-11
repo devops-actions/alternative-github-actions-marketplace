@@ -83,4 +83,15 @@ export interface ActionStats {
   verified: number;
   archived: number;
   withOssf: number;
+  /** Metadata candidates, not confirmed copies. Absent on older API/cache versions. */
+  exampleActions?: ExampleActionStats | null;
+}
+
+export interface ExampleActionStats {
+  method: 'description-v1';
+  withDescription: number;
+  withoutDescription: number;
+  helloWorldCandidates: number;
+  templateCandidates: number;
+  candidates: number;
 }
