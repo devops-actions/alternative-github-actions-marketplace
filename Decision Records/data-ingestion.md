@@ -58,6 +58,23 @@ existing HTTP uploaders require no package or checks-repository change.
    - Do not remove content-addressed blobs from a request path: a failed or competing Table write can leave an unreferenced blob, and other readers or rows may still use it.
 6. **Response**: Return HTTP 200 with `updated: true` and timestamps; 201 optional for new inserts.
 
+### Conditional collector contract
+
+The existing upsert remains compatible with legacy clients; its conflict retry
+can replace a concurrent payload without re-merging it. Collectors instead use
+the separate authoritative point-read and conditional-write endpoints described
+in the [backend API documentation](../src/backend/README.md#safe-collector-reads-and-writes).
+The read supplies the complete verified payload and opaque Table ETag, without
+list/detail decorations, and uses no-store responses. The write requires an
+exact ETag or create-if-absent condition and never retries a stale body; 412
+requires a fresh read and merge. Distinct routes prevent a stripped condition
+from silently reverting to legacy upsert and keep existing cached representations
+separate. Legacy-only prefixed keys fail closed; concurrent creation of those
+legacy keys cannot be coordinated atomically with canonical-key creation.
+Oversized conditional writes still prepare immutable blobs before the Table CAS;
+failed writes can leave unreferenced blobs. Neither summary projections nor
+versions feeds change.
+
 ## Implementation Notes
 - **Language**: Node.js Azure Functions (v4 runtime). Use `@azure/data-tables` SDK for async operations and ETag handling.
 - **Cold Start Mitigation**: Keep `TableClient` cached in module scope to reuse connections across invocations.

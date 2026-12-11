@@ -222,3 +222,5 @@ module.exports = async function actionsUpsert(context, req) {
     };
   }
 };
+
+module.exports.updateStatsCache = updateStatsCache;

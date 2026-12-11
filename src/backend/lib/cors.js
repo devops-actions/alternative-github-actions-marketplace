@@ -53,7 +53,7 @@ function buildCorsHeaders(req) {
 
   const headers = {
     'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, Authorization, x-functions-key, x-ms-client-request-id',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, x-functions-key, x-ms-client-request-id, If-Match, If-None-Match, Cache-Control',
     'Access-Control-Max-Age': '86400'
   };
 

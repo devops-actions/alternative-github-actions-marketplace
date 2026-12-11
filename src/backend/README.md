@@ -88,6 +88,39 @@ Standalone `toEntity` rejects oversized payloads to prevent unsafe Table writes.
 Content-addressed blobs are never deleted by a request, including after failed
 Table writes; any future cleanup must respect active references and readers.
 
+### Safe collector reads and writes
+
+Collectors that merge new observations into an existing record must not use
+the cached/decorated list or detail endpoints as a write baseline. Use these
+separate endpoints and send `Cache-Control: no-cache, no-store` on requests:
+
+- `GET /api/actions/authoritative/{owner}/{name}` reads the canonical Table row
+  and returns `{ "payload": { ... }, "etag": "..." }`. `payload` is the complete
+  stored JSON, including history, without added metadata or derived score fields.
+  Blob-backed payloads are hydrated and verified. A missing or corrupt blob,
+  missing ETag, or invalid payload returns 500, never a partial record.
+- A 404 means neither the canonical key nor its legacy fallback was found.
+  A legacy-only row returns 409 with `code: "LEGACY_ACTION_KEY"`; resolve it
+  separately rather than treating it as absent. Writers of legacy prefixed keys
+  must not run concurrently with this contract: Table Storage cannot atomically
+  enforce absence across both keys.
+- `POST /api/ActionsConditionalUpsert` requires a function key, the complete
+  merged action as its JSON body, and exactly one precondition. Send the opaque
+  returned ETag unchanged as `If-Match` for a replacement, or `If-None-Match: *`
+  for atomic creation after a 404. The write returns 200 or 201 on success.
+  It rejects missing preconditions with 428 and invalid combinations with 400.
+  A stale ETag, deleted row, or competing creation returns 412 with
+  `code: "PRECONDITION_FAILED"`; re-read and recompute the merge, with bounded
+  retries. Never retry the stale body blindly. A legacy-only row returns 409.
+
+All responses from these endpoints use `Cache-Control: no-store`, including
+errors and 404s; clients must bypass caches on every read. A successful write
+does not return a new revision: re-read if one is needed. A failed conditional
+Table write can leave an unreferenced immutable blob, but cannot publish its
+payload. The existing list, detail, and unconditional upsert contracts remain
+unchanged. No endpoint enforces application-specific history merging: callers
+must preserve all fields and append-only observations in their merged body.
+
 ### Versions Feed Endpoint
 
 `GET /api/actions/versions` serves the latest version of every action together
