@@ -2,6 +2,24 @@
 
 Client library for uploading GitHub Actions metadata to the alternative marketplace API.
 
+The site's `/api/actions/stats` response also provides nullable `exampleActions`
+metadata-candidate counts for the About dashboard. `description-v1` measures
+Hello World wording and unchanged official template descriptions, with explicit
+description coverage; it does not establish copied source or behavior. Older
+caches report `null` until the eight-hour stats warmup runs. See
+[the ingestion decision record](../../Decision%20Records/data-ingestion.md#example-action-metrics-december-2026)
+for rules and limitations.
+
+Separate nullable `exampleImplementations` stats count source `match`,
+`inspected_nonmatch`, `unknown`, and absent/uninspected observations. The optional
+version-1 `actionType.exampleImplementation` object is preserved losslessly in
+inline/blob-backed stored records, HTTP uploads, full-record reads, and direct
+clients. Inspection covers upstream default-branch files against three pinned
+Node 24/Docker references, not releases or entire repositories. Summary snapshots
+remain SHA-free and do not carry this full object. The companion collector must
+be merged, deployed, and run before production inspection coverage is available;
+an older stats cache returns `null` until warmed.
+
 ## Installation
 
 This package is published to GitHub Packages. To install it, you need to configure npm to use GitHub Packages for the `@devops-actions` scope.
