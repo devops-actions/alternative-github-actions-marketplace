@@ -2,9 +2,18 @@ const path = require('path');
 const { ActionRecord } = require('../lib/actionRecord');
 
 const sampleActions = require(path.join(__dirname, 'data', 'sampleActions.json'));
+const observation = require('./data/exampleImplementation.json');
 
 describe('ActionRecord', () => {
   const basePayload = sampleActions[0];
+
+  it('retains the complete nested source observation through inline storage and client serialization', () => {
+    const payload = { ...basePayload, actionType: { ...basePayload.actionType, exampleImplementation: observation } };
+    const original = ActionRecord.fromRequest(payload);
+    const rehydrated = ActionRecord.fromEntity(original.toEntity());
+    expect(rehydrated.toActionInfo().actionType.exampleImplementation).toEqual(observation);
+    expect(rehydrated.toActionInfo(true).actionType.exampleImplementation).toEqual(observation);
+  });
 
   it('normalizes owner and name when created from request payload', () => {
     const payload = {

@@ -89,6 +89,10 @@ describe('StatsWarmup function', () => {
     expect(cached.stats).toEqual(
       expect.objectContaining({ total: 0, verified: 0, archived: 0, withOssf: 0 })
     );
+    expect(cached.stats.exampleActions).toEqual({
+      method: 'description-v1', withDescription: 0, withoutDescription: 0,
+      helloWorldCandidates: 0, templateCandidates: 0, candidates: 0
+    });
   });
 
   it('logs and swallows errors instead of throwing', async () => {

@@ -16,6 +16,8 @@ export interface Action {
     fileFound: string;
     actionDockerType: string;
     nodeVersion: string | null;
+    /** Collector observation of upstream default-branch files, not a release inspection. */
+    exampleImplementation?: ExampleImplementation | null;
   };
   repoInfo: {
     latest_release_published_at: string;
@@ -83,4 +85,38 @@ export interface ActionStats {
   verified: number;
   archived: number;
   withOssf: number;
+  /** Metadata candidates, not confirmed copies. Absent on older API/cache versions. */
+  exampleActions?: ExampleActionStats | null;
+  /** Separate from description candidates; absent on older API/cache versions. */
+  exampleImplementations?: ExampleImplementationStats | null;
+}
+
+export interface ExampleImplementation {
+  version: number;
+  status: 'match' | 'inspected_nonmatch' | 'unknown';
+  reason: string;
+  checkedAt: string;
+  sourceCommit: string | null;
+  mirrorCommit: string | null;
+  definitionPath: string | null;
+  entrypointPath: string | null;
+  evidence: Array<{ path: string; gitBlobSha: string }>;
+  reference?: { repository: string; commit: string; path: string } | null;
+}
+
+export interface ExampleImplementationStats {
+  version: 1;
+  match: number;
+  inspected_nonmatch: number;
+  unknown: number;
+  uninspected: number;
+}
+
+export interface ExampleActionStats {
+  method: 'description-v1';
+  withDescription: number;
+  withoutDescription: number;
+  helloWorldCandidates: number;
+  templateCandidates: number;
+  candidates: number;
 }

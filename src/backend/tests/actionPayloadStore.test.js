@@ -12,6 +12,7 @@ const { buildSnapshotDocument } = require('../lib/buildSnapshot');
 const { buildVersionsFeed } = require('../lib/versionsBuilder');
 const { computeStats } = require('../lib/computeStats');
 const { toActionSummary } = require('../lib/actionSummary');
+const observation = require('./data/exampleImplementation.json');
 
 function context(owner = 'example', name = 'action') {
   return {
@@ -25,7 +26,7 @@ function payload() {
     owner: 'example',
     name: 'action',
     verified: true,
-    actionType: { actionType: 'Node' },
+    actionType: { actionType: 'Node', nodeVersion: '24', exampleImplementation: observation },
     repoInfo: { updated_at: '2026-11-25T00:00:00Z' },
     releaseInfo: [{ tag_name: 'v1.0.0', published_at: '2026-11-25T00:00:00Z' }],
     versionShaMap: { 'v1.0.0': 'a'.repeat(40) },
@@ -117,19 +118,24 @@ describe('Lossless oversized action persistence', () => {
     await actionsGet(get, { method: 'GET', query: {} });
     expect(get.res.status).toBe(200);
     expect(get.res.body.immutableReleaseObservations).toEqual(input.immutableReleaseObservations);
+    expect(get.res.body.actionType.exampleImplementation).toEqual(observation);
     for (const query of [{}, { limit: '1' }]) {
       const list = context();
       await actionsList(list, { method: 'GET', query });
       expect(list.res.status).toBe(200);
       const items = Array.isArray(list.res.body) ? list.res.body : list.res.body.items;
       expect(items[0].immutableReleaseObservations).toEqual(input.immutableReleaseObservations);
+      expect(items[0].actionType.exampleImplementation).toEqual(observation);
     }
     const snapshot = await buildSnapshotDocument(table);
     expect(snapshot.document.items).toEqual([toActionSummary(input)]);
     const feed = await buildVersionsFeed(table);
     expect(feed.count).toBe(1);
     expect(feed.actions[0].slice(0, 4)).toEqual(['example', 'action', 'v1.0.0', 'a'.repeat(40)]);
-    expect((await computeStats(table)).total).toBe(1);
+    const stats = await computeStats(table);
+    expect(stats.total).toBe(1);
+    expect(stats.exampleImplementations.match).toBe(1);
+    expect(snapshot.document.items[0].actionType).not.toHaveProperty('exampleImplementation');
 
     const inline = context();
     await actionsUpsert(inline, { method: 'POST', body: { owner: 'example', name: 'action' } });
@@ -146,6 +152,7 @@ describe('Lossless oversized action persistence', () => {
     const rows = await client.listActions();
     expect(rows[0].description).toBe(input.description);
     expect(rows[0].immutableReleaseObservations).toEqual(input.immutableReleaseObservations);
+    expect(rows[0].actionType.exampleImplementation).toEqual(observation);
     expect((await client.upsertAction(input)).updated).toBe(false);
   });
 

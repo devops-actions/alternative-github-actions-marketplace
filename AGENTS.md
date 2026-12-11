@@ -37,6 +37,17 @@ surface them in the public UI or in AI tool output. A commit SHA absent from
 the dataset is `null` / unknown; never substitute a SHA from another version
 or imply that an unknown SHA is known.
 
+The About page's `/actions/stats` `exampleActions` counts are versioned
+description-based candidates, not confirmed copies or behavior assessments.
+Preserve missing-description coverage and the legacy-cache `null` state.
+Confirmed template-copy measures require upstream implementation evidence;
+do not infer them from names, fork status, or description matches.
+Source-inspection coverage is separate in `exampleImplementations`: matches and
+non-matches are limited to the version-1 pinned Node 24/Docker references and
+upstream default-branch observations, not published releases. Preserve the full
+`actionType.exampleImplementation` object in stored/full records, not the
+SHA-free overview snapshot. Keep unknown and uninspected coverage distinct.
+
 ## Storage and client boundaries
 
 HTTP upload clients send the complete action JSON to the API and do not need

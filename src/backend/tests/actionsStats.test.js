@@ -302,6 +302,29 @@ describe('ActionsStats function', () => {
     expect(body.verified).toBe(10);
     expect(body.archived).toBe(5);
     expect(body.withOssf).toBe(20);
+    expect(body.exampleActions).toBeNull();
+    expect(body.exampleImplementations).toBeNull();
+  });
+
+  it('serves cached example counts without scanning or exposing source payloads', async () => {
+    const exampleActions = {
+      method: 'description-v1', withDescription: 8, withoutDescription: 2,
+      helloWorldCandidates: 2, templateCandidates: 1, candidates: 3
+    };
+    const exampleImplementations = {
+      version: 1, match: 1, inspected_nonmatch: 3, unknown: 2, uninspected: 4
+    };
+    const cacheEntity = { CacheJson: JSON.stringify({
+      stats: { total: 10, byType: {}, verified: 0, archived: 0, withOssf: 0, exampleActions, exampleImplementations }
+    }) };
+    const client = createFakeTableClient([], { cacheEntity });
+    client.listEntities = jest.fn(() => { throw new Error('must use cache'); });
+    getTableClient.mockReturnValue(client);
+    const context = createContext();
+    await actionsStats(context, { method: 'GET', headers: {} });
+    expect(JSON.parse(context.res.body).exampleActions).toEqual(exampleActions);
+    expect(JSON.parse(context.res.body).exampleImplementations).toEqual(exampleImplementations);
+    expect(client.listEntities).not.toHaveBeenCalled();
   });
 
   it('forces full scan when refresh=true even with cached data', async () => {

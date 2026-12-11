@@ -3,6 +3,64 @@ import { ActionsService, parseDependentsCount, formatDependentsCount } from '../
 
 type FetchStub = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 
+test.describe('example action stats', () => {
+  test('preserves measured zero and partial description coverage', async () => {
+    const originalFetch = global.fetch;
+    const exampleActions = {
+      method: 'description-v1', withDescription: 2, withoutDescription: 3,
+      helloWorldCandidates: 0, templateCandidates: 0, candidates: 0
+    };
+    const exampleImplementations = {
+      version: 1, match: 0, inspected_nonmatch: 1, unknown: 1, uninspected: 3
+    };
+    global.fetch = async () => new Response(JSON.stringify({ total: 5, exampleActions, exampleImplementations }));
+    const service = new ActionsService();
+    try {
+      const stats = await service.fetchStats();
+      expect(stats.exampleActions).toEqual(exampleActions);
+      expect(stats.exampleImplementations).toEqual(exampleImplementations);
+    } finally {
+      service.destroy();
+      global.fetch = originalFetch;
+    }
+  });
+
+  test('does not fabricate counts from an older stats response', async () => {
+    const originalFetch = global.fetch;
+    global.fetch = async () => new Response(JSON.stringify({ total: 5 }));
+    const service = new ActionsService();
+    try {
+      const stats = await service.fetchStats();
+      expect(stats.exampleActions).toBeNull();
+      expect(stats.exampleImplementations).toBeNull();
+    } finally {
+      service.destroy();
+      global.fetch = originalFetch;
+    }
+  });
+
+  test('preserves the complete nested source observation when fetching a full action', async () => {
+    const originalFetch = global.fetch;
+    const exampleImplementation = {
+      version: 1, status: 'unknown', reason: 'unsupported_runtime',
+      checkedAt: '2026-12-11T18:00:00Z', sourceCommit: 'b'.repeat(40),
+      mirrorCommit: null, definitionPath: 'action.yml', entrypointPath: null,
+      evidence: []
+    };
+    global.fetch = async () => new Response(JSON.stringify({
+      owner: 'test', name: 'action', actionType: { actionType: 'Node', exampleImplementation }
+    }));
+    const service = new ActionsService();
+    try {
+      const action = await service.fetchActionDetail('test', 'action');
+      expect(action?.actionType.exampleImplementation).toEqual(exampleImplementation);
+    } finally {
+      service.destroy();
+      global.fetch = originalFetch;
+    }
+  });
+});
+
 function makeCountingFetch(): { fetchStub: FetchStub; getCallCount: () => number } {
   let callCount = 0;
   const fetchStub: FetchStub = async () => {

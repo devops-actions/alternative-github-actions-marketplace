@@ -69,3 +69,116 @@ existing HTTP uploaders require no package or checks-repository change.
 - Batch API (`POST /api/ActionsUpsert/batch`) to handle up to 100 records per call using `TableTransactionAction` for grouped updates.
 - Secondary cache (Redis) to accelerate read-heavy search once the dataset grows beyond memory-friendly sizes.
 - Scheduled job to purge stale records or archive payload history to Blob Storage for audit trails.
+
+## Example Action Metrics (December 2026)
+
+The About dashboard reports **metadata candidates**, not confirmed template
+copies or a measure of implementation quality. It uses the existing top-level
+`description`, parsed from `action.yml` / `action.yaml` by
+`rajbos/actions-marketplace-checks`'s `.github/workflows/repoInfo.ps1`
+(`GetActionType`). No uploader or stored-record contract changes are needed.
+
+`GET /api/actions/stats` adds nullable `exampleActions`:
+`{ method: "description-v1", withDescription, withoutDescription,
+helloWorldCandidates, templateCandidates, candidates }`. All counters are
+integers over successfully hydrated stored action rows, including archived
+repositories, excluding the stats partition and malformed inline JSON, just as
+the existing stats total does. Blob hydration failures still fail explicitly.
+This is the ingested dataset, not necessarily all current Marketplace listings.
+
+Rules for `description-v1`:
+
+- Non-empty string descriptions are evaluated; absent, blank, null, or non-string
+  descriptions are unknown and counted in `withoutDescription`.
+- Case and repeated whitespace are normalized; trailing periods and exclamation
+  marks are ignored.
+- `helloWorldCandidates` matches the words `hello world` separated by whitespace
+  or greeting punctuation (comma, exclamation/question mark, underscore, hyphen),
+  or the exact description `Greet someone and record the time`.
+- `templateCandidates` matches the exact description `Provide a description here`.
+- `candidates` counts the union once per stored action. Names, fork status, repo
+  size, action type, and security fields are not evidence of a copy.
+
+Reference descriptions were verified on December 11, 2026 against `action.yml` in
+[`actions/hello-world-docker-action`](https://github.com/actions/hello-world-docker-action/blob/8bcd8e1af3c095561f1043123848fc8b2db0f189/action.yml),
+[`actions/hello-world-javascript-action`](https://github.com/actions/hello-world-javascript-action/blob/79ac0da13ee392da3fdd151813d5ce4658cb7e27/action.yml),
+[`actions/typescript-action`](https://github.com/actions/typescript-action/blob/57b9acc0d972b482f0db345fa09703f3612fda95/action.yml), and
+[`actions/javascript-action`](https://github.com/actions/javascript-action/blob/1fead38ed9c0cc1cee241ecea2e5b3e28772eab6/action.yml).
+The named method freezes these rules; future reference changes do not silently
+alter the metric. These indicators can produce both false positives (useful
+implementations retaining example text) and false negatives (copies with edited
+descriptions). Non-matches are not classified as original implementations.
+
+`StatsWarmup` recomputes these counts in the existing eight-hour scan, and
+`ActionsUpsert` applies description deltas to initialized caches. Legacy caches
+return `exampleActions: null` until recomputed; requests do not start extra scans
+just to migrate the cache. The existing explicit `refresh=true` remains available
+to operators. The overview snapshot and versions feed are unchanged, and this
+metric never hides Actions or publishes source/security details.
+
+### Source Inspection Contract
+
+The companion implementation in `rajbos/actions-marketplace-checks` adds optional
+`actionType.exampleImplementation`. This repository consumes that contract
+without changing its shape:
+
+- `version`: integer `1`.
+- `status`: `match`, `inspected_nonmatch`, or `unknown`.
+- `reason` and `checkedAt`: explanation and observation time.
+- `sourceCommit` and `mirrorCommit`: upstream default-branch and mirror
+  revisions, independently nullable when unavailable.
+- `definitionPath` and `entrypointPath`: inspected paths, nullable when unknown.
+- `evidence`: array of `{ path, gitBlobSha }`.
+- For matches, `reference`: `{ repository, commit, path }`.
+
+Version 1 supports these pinned implementation references:
+
+| Repository | Commit | Reference path |
+| --- | --- | --- |
+| actions/typescript-action | `57b9acc0d972b482f0db345fa09703f3612fda95` | `dist/index.js` |
+| actions/javascript-action | `1fead38ed9c0cc1cee241ecea2e5b3e28772eab6` | `dist/index.js` |
+| actions/hello-world-docker-action | `8bcd8e1af3c095561f1043123848fc8b2db0f189` | `Dockerfile`, plus exact `entrypoint.sh` blob |
+
+The Node references are Node 24 builds. This is a comparison of selected
+upstream **default-branch files**, not a release inspection, mirror validation,
+or proof that the whole repository is an unchanged template copy. Non-matches
+are only relative to those supported pinned references. Historical templates,
+other runtimes/paths, hook-bearing definitions, and semantic adaptations are
+not covered; the collector reports unsupported or failed inspections as unknown.
+Stored observations may be stale, and neither a pipeline deployment nor a recent
+record upload proves a historical source backfill has happened.
+
+`GET /api/actions/stats` adds independently nullable `exampleImplementations`:
+`{ version: 1, match, inspected_nonmatch, unknown, uninspected }`. Every hydrated
+action contributes to exactly one bucket. Absence of the nested property is
+uninspected, not non-match. An explicit unknown, malformed observation, unsupported
+version/status, missing source revision or evidence, or unsupported match
+reference counts as unknown. Match/non-match observations require a valid
+40-hex source commit, parseable observation time, and non-empty file/blob evidence.
+Node matches also require evidence for the pinned `dist/index.js` path.
+Docker matches require both Dockerfile and entrypoint.sh evidence. The
+backend checks observation shape/scope; it does not re-fetch or execute source
+code and trusts the collector's blob comparison result. Adjacent runtime metadata
+can have a different revision; it is not used to reinterpret a source observation.
+Unsupported runtime/path/hook results come from the collector's unknown status.
+
+The four coverage counts use the same stored dataset and cache lifecycle as
+the existing stats total (including archived actions, excluding the stats
+partition). `StatsWarmup` initializes/recomputes them; uploads apply status deltas
+only to initialized version-1 caches. Legacy caches return `null` for this
+section rather than guessed zeroes or an extra request-path scan. These counts
+remain separate from `exampleActions` description candidates, and do not hide
+actions or extrapolate to uninspected records or the whole Marketplace.
+
+The full nested object is preserved through canonicalization, HTTP and direct
+client uploads, inline/private Blob Storage, hydration, and full-record HTTP or
+client reads. No storage migration or payload trimming is needed. Frontend
+full-record normalization preserves the object, with a corresponding TypeScript
+type. The overview summary snapshot intentionally does **not** carry this
+revision-bearing object: its SHA-free contract and the separate versions feed
+are unchanged. The About page gets only aggregate coverage from `/actions/stats`.
+
+Initial rollout on December 11, 2026: the companion changes are on an unmerged
+branch and no production backfill has run. Merge/deploy the collector and run its
+inspection/backfill before treating dashboard coverage as a measured production
+result. No release-inspection or full-repository-copy measure is promised.

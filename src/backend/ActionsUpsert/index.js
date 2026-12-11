@@ -4,6 +4,8 @@ const { ErrorCodes, createErrorResponse, extractErrorDetails, logErrorDetails } 
 const { withCorsHeaders } = require('../lib/cors');
 const { patchCache } = require('../lib/statsCache');
 const { prepareActionEntity, readActionPayload } = require('../lib/actionPayloadStore');
+const { METHOD, updateExampleActionStats } = require('../lib/exampleActionStats');
+const { VERSION, updateExampleImplementationStats } = require('../lib/exampleImplementationStats');
 
 async function fetchExisting(tableClient, partitionKey, rowKey) {
   return getActionEntity(partitionKey, rowKey, { tableClient });
@@ -28,7 +30,7 @@ async function persistActionRecord(tableClient, actionRecord, existing, retryCou
   if (!existing) {
     try {
       await tableClient.createEntity(entity);
-      return { updated: true, created: true, lastSyncedUtc: entity.LastSyncedUtc };
+      return { updated: true, created: true, lastSyncedUtc: entity.LastSyncedUtc, predecessor: null };
     } catch (error) {
       if (error.statusCode !== 409) {
         throw error;
@@ -40,7 +42,7 @@ async function persistActionRecord(tableClient, actionRecord, existing, retryCou
 
   try {
     await tableClient.updateEntity(entity, 'Replace', { etag: existing.etag });
-    return { updated: true, created: false, lastSyncedUtc: entity.LastSyncedUtc };
+    return { updated: true, created: false, lastSyncedUtc: entity.LastSyncedUtc, predecessor: existing };
   } catch (error) {
     if (error.statusCode !== 412) {
       throw error;
@@ -101,6 +103,14 @@ async function updateStatsCache(tableClient, record, existing, result) {
 
     if (newHasOssf !== oldHasOssf) {
       stats.withOssf = Math.max(0, (stats.withOssf || 0) + (newHasOssf ? 1 : -1));
+    }
+
+    // Legacy caches need a full warmup; a single upload cannot infer coverage.
+    if (result.updated && stats.exampleActions && stats.exampleActions.method === METHOD) {
+      stats.exampleActions = updateExampleActionStats(stats.exampleActions, newPayload, oldPayload);
+    }
+    if (result.updated && stats.exampleImplementations && stats.exampleImplementations.version === VERSION) {
+      stats.exampleImplementations = updateExampleImplementationStats(stats.exampleImplementations, newPayload, oldPayload);
     }
 
     const updatedStatus = statusTotals ? { ...statusTotals } : null;
@@ -179,9 +189,11 @@ module.exports = async function actionsUpsert(context, req) {
     const result = await persistActionRecord(tableClient, record, existing);
 
     // Best-effort incremental cache update; must not block or fail the response.
-    updateStatsCache(tableClient, record, existing, result).catch((error) => {
-      context.log.warn('Failed to update stats cache: %s', error.message);
-    });
+    if (result.updated) {
+      updateStatsCache(tableClient, record, result.predecessor, result).catch((error) => {
+        context.log.warn('Failed to update stats cache: %s', error.message);
+      });
+    }
 
     context.res = {
       status: result.created ? 201 : 200,
