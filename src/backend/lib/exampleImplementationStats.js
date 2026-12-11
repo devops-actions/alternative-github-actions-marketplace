@@ -35,9 +35,9 @@ function inspectionStatus(payload) {
       reference.repository === repository && reference.commit === commit && reference.path === path)) {
       return 'unknown';
     }
+    if (!observation.evidence.some(file => file.path === reference.path)) return 'unknown';
     if (reference.path === 'Dockerfile'
-      && (!observation.evidence.some(file => file.path === 'Dockerfile')
-        || !observation.evidence.some(file => file.path === 'entrypoint.sh'))) return 'unknown';
+      && !observation.evidence.some(file => file.path === 'entrypoint.sh')) return 'unknown';
   }
 
   return observation.status;

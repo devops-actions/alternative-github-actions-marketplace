@@ -32,6 +32,24 @@ describe('example implementation coverage', () => {
     expect(stats).toEqual({ version: 1, match: 0, inspected_nonmatch: 0, unknown: 1, uninspected: 0 });
   });
 
+  it.each([
+    observation.reference,
+    {
+      repository: 'actions/javascript-action',
+      commit: '1fead38ed9c0cc1cee241ecea2e5b3e28772eab6',
+      path: 'dist/index.js'
+    }
+  ])('requires Node reference-path evidence for $repository', (reference) => {
+    const node = {
+      ...observation,
+      reference,
+      evidence: [{ path: 'README.md', gitBlobSha: 'd'.repeat(40) }]
+    };
+    expect(updateExampleImplementationStats(emptyExampleImplementationStats(), payload(node)).unknown).toBe(1);
+    node.evidence.push({ path: 'dist/index.js', gitBlobSha: 'e'.repeat(40) });
+    expect(updateExampleImplementationStats(emptyExampleImplementationStats(), payload(node)).match).toBe(1);
+  });
+
   it('requires the Docker entrypoint evidence as well as the pinned reference', () => {
     const docker = {
       ...observation,

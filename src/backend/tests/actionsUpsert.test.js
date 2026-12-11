@@ -320,6 +320,61 @@ describe('ActionsUpsert error handling', () => {
   });
 
   describe('conflict handling', () => {
+    it.each([409, 412])('uses the replaced record for cache deltas after a %s conflict', async (statusCode) => {
+      const { ActionRecord } = require('../lib/actionRecord');
+      const { getActionEntity } = require('../lib/tableStorage');
+      const initial = {
+        owner: 'conflict-owner', name: 'conflict-action',
+        actionType: { actionType: 'Node' }
+      };
+      const concurrent = {
+        ...initial, description: 'Hello World', verified: true,
+        actionType: { actionType: 'Node', exampleImplementation: observation }
+      };
+      const payload = {
+        ...initial, description: 'Provide a description here',
+        actionType: { actionType: 'Docker' }
+      };
+      const latest = { ...ActionRecord.fromRequest(concurrent).toEntity(), etag: '"latest"' };
+      getActionEntity.mockResolvedValue(statusCode === 409
+        ? null
+        : { ...ActionRecord.fromRequest(initial).toEntity(), etag: '"initial"' });
+
+      const stats = {
+        total: 1, byType: { Node: 1 }, verified: 1, archived: 0, withOssf: 0,
+        exampleActions: { ...emptyExampleActionStats(), withDescription: 1, helloWorldCandidates: 1, candidates: 1 },
+        exampleImplementations: { ...emptyExampleImplementationStats(), match: 1 }
+      };
+      mockTableClient.getEntity.mockImplementation(async (partitionKey) => partitionKey === 'statsCache'
+        ? { partitionKey: 'statsCache', rowKey: 'aggregate', etag: '"cache"', CacheJson: JSON.stringify({ stats }) }
+        : latest);
+      const conflict = Object.assign(new Error('Conflict'), { statusCode });
+      if (statusCode === 409) mockTableClient.createEntity.mockRejectedValueOnce(conflict);
+      else mockTableClient.updateEntity.mockRejectedValueOnce(conflict);
+      mockTableClient.updateEntity.mockResolvedValue({});
+
+      await actionsUpsert(mockContext, { method: 'POST', body: payload });
+      await new Promise(resolve => setImmediate(resolve));
+
+      expect(mockContext.res.status).toBe(200);
+      expect(mockTableClient.updateEntity).toHaveBeenCalledWith(
+        expect.objectContaining({ PayloadJson: expect.any(String) }),
+        'Replace', { etag: '"latest"' }
+      );
+      const cacheWrite = mockTableClient.updateEntity.mock.calls.find(([entity]) => entity.CacheJson);
+      expect(cacheWrite).toBeDefined();
+      const updated = JSON.parse(cacheWrite[0].CacheJson).stats;
+      expect(updated.total).toBe(1);
+      expect(updated.byType).toEqual({ Node: 0, Docker: 1 });
+      expect(updated.verified).toBe(0);
+      expect(updated.exampleActions).toEqual({
+        ...emptyExampleActionStats(), withDescription: 1, templateCandidates: 1, candidates: 1
+      });
+      expect(updated.exampleImplementations).toEqual({
+        ...emptyExampleImplementationStats(), uninspected: 1
+      });
+    });
+
     it('retries on 409 conflict during createEntity (race condition)', async () => {
       const { getActionEntity } = require('../lib/tableStorage');
       // First call: no existing entity
@@ -382,8 +437,10 @@ describe('ActionsUpsert error handling', () => {
       };
 
       await actionsUpsert(mockContext, req);
+      await new Promise(resolve => setImmediate(resolve));
 
       expect(mockTableClient.updateEntity).toHaveBeenCalledTimes(1);
+      expect(mockTableClient.getEntity).toHaveBeenCalledTimes(1);
       expect(mockContext.res.status).toBe(200);
       expect(mockContext.res.body.updated).toBe(false);
     });

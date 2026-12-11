@@ -30,7 +30,7 @@ async function persistActionRecord(tableClient, actionRecord, existing, retryCou
   if (!existing) {
     try {
       await tableClient.createEntity(entity);
-      return { updated: true, created: true, lastSyncedUtc: entity.LastSyncedUtc };
+      return { updated: true, created: true, lastSyncedUtc: entity.LastSyncedUtc, predecessor: null };
     } catch (error) {
       if (error.statusCode !== 409) {
         throw error;
@@ -42,7 +42,7 @@ async function persistActionRecord(tableClient, actionRecord, existing, retryCou
 
   try {
     await tableClient.updateEntity(entity, 'Replace', { etag: existing.etag });
-    return { updated: true, created: false, lastSyncedUtc: entity.LastSyncedUtc };
+    return { updated: true, created: false, lastSyncedUtc: entity.LastSyncedUtc, predecessor: existing };
   } catch (error) {
     if (error.statusCode !== 412) {
       throw error;
@@ -189,9 +189,11 @@ module.exports = async function actionsUpsert(context, req) {
     const result = await persistActionRecord(tableClient, record, existing);
 
     // Best-effort incremental cache update; must not block or fail the response.
-    updateStatsCache(tableClient, record, existing, result).catch((error) => {
-      context.log.warn('Failed to update stats cache: %s', error.message);
-    });
+    if (result.updated) {
+      updateStatsCache(tableClient, record, result.predecessor, result).catch((error) => {
+        context.log.warn('Failed to update stats cache: %s', error.message);
+      });
+    }
 
     context.res = {
       status: result.created ? 201 : 200,

@@ -155,7 +155,8 @@ uninspected, not non-match. An explicit unknown, malformed observation, unsuppor
 version/status, missing source revision or evidence, or unsupported match
 reference counts as unknown. Match/non-match observations require a valid
 40-hex source commit, parseable observation time, and non-empty file/blob evidence.
-Docker matches also require both Dockerfile and entrypoint.sh evidence. The
+Node matches also require evidence for the pinned `dist/index.js` path.
+Docker matches require both Dockerfile and entrypoint.sh evidence. The
 backend checks observation shape/scope; it does not re-fetch or execute source
 code and trusts the collector's blob comparison result. Adjacent runtime metadata
 can have a different revision; it is not used to reinterpret a source observation.
