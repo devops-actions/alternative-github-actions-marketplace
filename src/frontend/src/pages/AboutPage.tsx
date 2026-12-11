@@ -67,6 +67,11 @@ export const AboutPage: React.FC = () => {
           </a>{' '}
           Scorecard score, so you can filter out Actions that look abandoned or risky.
         </p>
+        <p className="status-explanation" style={{ marginTop: 8 }}>
+          Used by counts are periodically collected from GitHub's repository dependents page
+          and may be stale or unavailable. Unknown is not zero. Sorting by used by does not
+          filter results; the low-activity filter only classifies actions with a known count.
+        </p>
       </div>
 
       <div className="status-card">

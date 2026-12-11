@@ -110,8 +110,11 @@ describe('toActionSummary', () => {
       .toEqual({ dependents: '999+' });
   });
 
-  it('defaults dependents to "0" when absent', () => {
-    expect(toActionSummary({ owner: 'o', name: 'n' }).dependents).toEqual({ dependents: '0' });
+  it('preserves unknown and zero dependents separately', () => {
+    expect(toActionSummary({ owner: 'o', name: 'n' }).dependents).toEqual({ dependents: null });
+    expect(toActionSummary({ owner: 'o', name: 'n', dependents: { dependents: null } }).dependents).toEqual({ dependents: null });
+    expect(toActionSummary({ owner: 'o', name: 'n', dependents: { dependents: '' } }).dependents).toEqual({ dependents: '' });
+    expect(toActionSummary({ owner: 'o', name: 'n', dependents: { dependents: 0 } }).dependents).toEqual({ dependents: '0' });
   });
 
   it('coerces archived to a strict boolean so the filter cannot be fooled by truthy values', () => {

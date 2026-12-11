@@ -172,6 +172,24 @@ test.describe('actionsService snapshot loading', () => {
     }
   });
 
+  test('does not turn a missing dependents count into zero', async () => {
+    stubFetch(() => jsonResponse({
+      items: [
+        { ...SNAPSHOT_ACTION, dependents: null },
+        { ...SNAPSHOT_ACTION, dependents: { dependents: 0 } }
+      ]
+    }));
+
+    const service = new ActionsService();
+    try {
+      const actions = await service.fetchActions();
+      expect(actions[0].dependents.dependents).toBeNull();
+      expect(actions[1].dependents.dependents).toBe('0');
+    } finally {
+      service.destroy();
+    }
+  });
+
   test('a bare-string releaseInfo is dropped, which is why the snapshot must send an array', async () => {
     // normalizeAction runs releaseInfo through normalizeStringArray, which
     // yields [] for anything that is not already an array. If the backend

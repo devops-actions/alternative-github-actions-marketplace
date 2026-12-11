@@ -12,7 +12,7 @@ export interface Action {
   };
   forkFound: boolean;
   actionType: {
-    actionType: 'Node' | 'Docker' | 'Composite';
+    actionType: 'Node' | 'Docker' | 'Composite' | 'Unknown' | 'No file found' | 'Error downloading file';
     fileFound: string;
     actionDockerType: string;
     nodeVersion: string | null;
@@ -37,7 +37,7 @@ export interface Action {
   ossfDateLastUpdate: string;
   dependents: {
     dependentsLastUpdated: string;
-    dependents: string;
+    dependents: string | null;
   };
   verified: boolean;
   ossf: boolean;
@@ -54,7 +54,7 @@ export interface Action {
   };
 }
 
-export type ActionTypeFilter = 'All' | 'Node' | 'Docker' | 'Composite' | 'Unknown' | 'No file found';
+export type ActionTypeFilter = 'All' | Action['actionType']['actionType'];
 
 export interface DbStatusAgeDistribution {
   within1day: number;
