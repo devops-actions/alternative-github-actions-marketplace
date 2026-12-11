@@ -381,7 +381,9 @@ export class ActionsService {
           archived: Number(data?.archived) || 0,
           withOssf: Number(data?.withOssf) || 0,
           exampleActions: data?.exampleActions?.method === 'description-v1'
-            ? data.exampleActions : null
+            ? data.exampleActions : null,
+          exampleImplementations: data?.exampleImplementations?.version === 1
+            ? data.exampleImplementations : null
         };
         this.stats = stats;
         this.lastStatsFetch = now;

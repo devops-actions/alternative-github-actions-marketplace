@@ -4,6 +4,7 @@ const { readCache, writeCache } = require('../lib/statsCache');
 const { cacheControlHeaders } = require('../lib/cacheHeaders');
 const { computeStats } = require('../lib/computeStats');
 const { METHOD } = require('../lib/exampleActionStats');
+const { VERSION } = require('../lib/exampleImplementationStats');
 
 const CACHE_MAX_AGE_SECONDS = 300; // 5 minutes
 
@@ -54,7 +55,9 @@ module.exports = async function actionsStats(context, req) {
 
     const exampleActions = stats.exampleActions && stats.exampleActions.method === METHOD
       ? stats.exampleActions : null;
-    const payload = { total, byType, verified, archived, withOssf, exampleActions };
+    const exampleImplementations = stats.exampleImplementations && stats.exampleImplementations.version === VERSION
+      ? stats.exampleImplementations : null;
+    const payload = { total, byType, verified, archived, withOssf, exampleActions, exampleImplementations };
 
     context.res = {
       status: 200,

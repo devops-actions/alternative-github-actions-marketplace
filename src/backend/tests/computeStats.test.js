@@ -1,6 +1,8 @@
 const { computeStats } = require('../lib/computeStats');
 const { STATS_CACHE_PARTITION, STATS_CACHE_ROW } = require('../lib/statsCache');
 const { emptyExampleActionStats, updateExampleActionStats } = require('../lib/exampleActionStats');
+const { emptyExampleImplementationStats } = require('../lib/exampleImplementationStats');
+const observation = require('./data/exampleImplementation.json');
 
 function fakeTableClient(entities) {
   return {
@@ -58,7 +60,8 @@ describe('computeStats', () => {
       // 'a' has a leftover openssf_score but ossf !== true, so it is not
       // counted -- only ossf === true reflects a confirmed Scorecard result.
       withOssf: 1,
-      exampleActions: { ...emptyExampleActionStats(), withoutDescription: 3 }
+      exampleActions: { ...emptyExampleActionStats(), withoutDescription: 3 },
+      exampleImplementations: { ...emptyExampleImplementationStats(), uninspected: 3 }
     });
   });
 
@@ -67,7 +70,8 @@ describe('computeStats', () => {
 
     expect(stats).toEqual({
       total: 0, byType: {}, verified: 0, archived: 0, withOssf: 0,
-      exampleActions: emptyExampleActionStats()
+      exampleActions: emptyExampleActionStats(),
+      exampleImplementations: emptyExampleImplementationStats()
     });
   });
 
@@ -106,5 +110,20 @@ describe('computeStats', () => {
     expect(stats).toEqual({ ...emptyExampleActionStats(), withoutDescription: 1 });
     stats = updateExampleActionStats(stats, { description: 'helloworld deployment' }, {});
     expect(stats).toEqual({ ...emptyExampleActionStats(), withDescription: 1 });
+  });
+
+  it('partitions source inspection coverage independently from description candidates', async () => {
+    const entities = ['match', 'inspected_nonmatch', 'unknown'].map((status, i) =>
+      actionEntity('a', String(i), {
+        description: 'Deploy production',
+        actionType: { actionType: 'Node', nodeVersion: '24', exampleImplementation: { ...observation, status } }
+      }));
+    entities.push(actionEntity('b', 'uninspected', { description: 'Hello World' }));
+    const stats = await computeStats(fakeTableClient(entities));
+    expect(stats.exampleImplementations).toEqual({
+      version: 1, match: 1, inspected_nonmatch: 1, unknown: 1, uninspected: 1
+    });
+    expect(stats.total).toBe(4);
+    expect(stats.exampleActions.candidates).toBe(1);
   });
 });

@@ -42,6 +42,11 @@ description-based candidates, not confirmed copies or behavior assessments.
 Preserve missing-description coverage and the legacy-cache `null` state.
 Confirmed template-copy measures require upstream implementation evidence;
 do not infer them from names, fork status, or description matches.
+Source-inspection coverage is separate in `exampleImplementations`: matches and
+non-matches are limited to the version-1 pinned Node 24/Docker references and
+upstream default-branch observations, not published releases. Preserve the full
+`actionType.exampleImplementation` object in stored/full records, not the
+SHA-free overview snapshot. Keep unknown and uninspected coverage distinct.
 
 ## Storage and client boundaries
 

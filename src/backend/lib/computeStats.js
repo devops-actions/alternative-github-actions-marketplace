@@ -1,6 +1,7 @@
 const { STATS_CACHE_PARTITION } = require('./statsCache');
 const { readActionPayload } = require('./actionPayloadStore');
 const { emptyExampleActionStats, updateExampleActionStats } = require('./exampleActionStats');
+const { emptyExampleImplementationStats, updateExampleImplementationStats } = require('./exampleImplementationStats');
 
 // Scans the full actions table and aggregates the counts used by the
 // /actions/stats endpoint. This is an O(n) scan over every entity, so it is
@@ -14,6 +15,7 @@ async function computeStats(tableClient) {
   let archived = 0;
   let withOssf = 0;
   let exampleActions = emptyExampleActionStats();
+  let exampleImplementations = emptyExampleImplementationStats();
 
   for await (const entity of tableClient.listEntities()) {
     // The stats cache is stored in this same table under its own partition.
@@ -29,6 +31,7 @@ async function computeStats(tableClient) {
       // Only count entities that we can successfully parse and inspect.
       total += 1;
       exampleActions = updateExampleActionStats(exampleActions, payload);
+      exampleImplementations = updateExampleImplementationStats(exampleImplementations, payload);
 
       const type = payload.actionType && payload.actionType.actionType;
       if (type) {
@@ -52,7 +55,7 @@ async function computeStats(tableClient) {
     }
   }
 
-  return { total, byType, verified, archived, withOssf, exampleActions };
+  return { total, byType, verified, archived, withOssf, exampleActions, exampleImplementations };
 }
 
 module.exports = { computeStats };

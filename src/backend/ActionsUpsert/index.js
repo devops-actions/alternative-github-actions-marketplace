@@ -5,6 +5,7 @@ const { withCorsHeaders } = require('../lib/cors');
 const { patchCache } = require('../lib/statsCache');
 const { prepareActionEntity, readActionPayload } = require('../lib/actionPayloadStore');
 const { METHOD, updateExampleActionStats } = require('../lib/exampleActionStats');
+const { VERSION, updateExampleImplementationStats } = require('../lib/exampleImplementationStats');
 
 async function fetchExisting(tableClient, partitionKey, rowKey) {
   return getActionEntity(partitionKey, rowKey, { tableClient });
@@ -107,6 +108,9 @@ async function updateStatsCache(tableClient, record, existing, result) {
     // Legacy caches need a full warmup; a single upload cannot infer coverage.
     if (result.updated && stats.exampleActions && stats.exampleActions.method === METHOD) {
       stats.exampleActions = updateExampleActionStats(stats.exampleActions, newPayload, oldPayload);
+    }
+    if (result.updated && stats.exampleImplementations && stats.exampleImplementations.version === VERSION) {
+      stats.exampleImplementations = updateExampleImplementationStats(stats.exampleImplementations, newPayload, oldPayload);
     }
 
     const updatedStatus = statusTotals ? { ...statusTotals } : null;

@@ -1,6 +1,8 @@
 const actionsUpsert = require('../ActionsUpsert/index');
 const { ErrorCodes } = require('../lib/errorResponse');
 const { emptyExampleActionStats } = require('../lib/exampleActionStats');
+const { emptyExampleImplementationStats } = require('../lib/exampleImplementationStats');
+const observation = require('./data/exampleImplementation.json');
 
 jest.mock('../lib/tableStorage');
 
@@ -34,13 +36,20 @@ describe('ActionsUpsert error handling', () => {
 
   it.each([true, false])('patches example coverage only for an initialized cache (initialized=%s)', async (initialized) => {
     const { getActionEntity } = require('../lib/tableStorage');
-    const payload = { owner: 'test', name: 'example', description: 'Hello World' };
+    const payload = {
+      owner: 'test', name: 'example', description: 'Hello World',
+      actionType: { actionType: 'Node', nodeVersion: '24', exampleImplementation: observation }
+    };
     getActionEntity.mockResolvedValue({
-      PayloadJson: JSON.stringify({ ...payload, description: null }), PayloadHash: 'old', etag: '"old"'
+      PayloadJson: JSON.stringify({ ...payload, description: null, actionType: { actionType: 'Node' } }),
+      PayloadHash: 'old', etag: '"old"'
     });
     const stats = {
       total: 1, byType: {}, verified: 0, archived: 0, withOssf: 0,
-      ...(initialized ? { exampleActions: { ...emptyExampleActionStats(), withoutDescription: 1 } } : {})
+      ...(initialized ? {
+        exampleActions: { ...emptyExampleActionStats(), withoutDescription: 1 },
+        exampleImplementations: { ...emptyExampleImplementationStats(), uninspected: 1 }
+      } : {})
     };
     mockTableClient.getEntity.mockResolvedValue({
       partitionKey: 'statsCache', rowKey: 'aggregate', etag: '"cache"',
@@ -57,6 +66,11 @@ describe('ActionsUpsert error handling', () => {
     expect(updated.exampleActions).toEqual(initialized ? {
       ...emptyExampleActionStats(), withDescription: 1, helloWorldCandidates: 1, candidates: 1
     } : undefined);
+    expect(updated.exampleImplementations).toEqual(initialized ? {
+      ...emptyExampleImplementationStats(), match: 1
+    } : undefined);
+    const recordWrite = mockTableClient.updateEntity.mock.calls.find(([entity]) => entity.PayloadJson);
+    expect(JSON.parse(recordWrite[0].PayloadJson).actionType.exampleImplementation).toEqual(observation);
   });
 
   describe('validation errors', () => {

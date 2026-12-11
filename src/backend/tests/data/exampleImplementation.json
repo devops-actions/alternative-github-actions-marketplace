@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "status": "match",
+  "reason": "Test fixture: exact entrypoint blob match",
+  "checkedAt": "2026-12-11T18:00:00Z",
+  "sourceCommit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "mirrorCommit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "definitionPath": "action.yml",
+  "entrypointPath": "dist/index.js",
+  "evidence": [
+    {
+      "path": "dist/index.js",
+      "gitBlobSha": "cccccccccccccccccccccccccccccccccccccccc"
+    }
+  ],
+  "reference": {
+    "repository": "actions/typescript-action",
+    "commit": "57b9acc0d972b482f0db345fa09703f3612fda95",
+    "path": "dist/index.js"
+  }
+}

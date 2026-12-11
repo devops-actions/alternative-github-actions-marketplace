@@ -10,6 +10,7 @@ export const AboutPage: React.FC = () => {
   const [statsError, setStatsError] = useState(false);
   const archivedCount = stats?.archived ?? null;
   const examples = stats?.exampleActions;
+  const implementations = stats?.exampleImplementations;
 
   useEffect(() => {
     actionsService.fetchStats()
@@ -107,9 +108,46 @@ export const AboutPage: React.FC = () => {
         <p className="status-explanation" style={{ marginTop: 8 }}>
           Descriptions can mention an example while implementing something useful, and copied
           Actions can change their descriptions. Non-matches are not proof of original code.
-          Confirmed direct-copy counts are unavailable: the collector does not yet compare
-          implementation files against versioned GitHub examples. No source code is executed
-          or compared for this metric, and no Actions are hidden by it.
+          Source-inspection counts are shown separately below. No source code is executed
+          or compared for this description metric, and no Actions are hidden by it.
+        </p>
+      </div>
+
+      <div className="status-card">
+        <h2 className="status-card-title">Example implementation source inspection</h2>
+        {implementations ? (
+          <ul className="status-explanation" style={{ paddingLeft: 20 }}>
+            <li>Matched pinned examples: <strong>{implementations.match.toLocaleString()}</strong></li>
+            <li>Inspected non-matches: <strong>{implementations.inspected_nonmatch.toLocaleString()}</strong></li>
+            <li>Unknown inspection results: <strong>{implementations.unknown.toLocaleString()}</strong></li>
+            <li>Uninspected (no observation): <strong>{implementations.uninspected.toLocaleString()}</strong></li>
+          </ul>
+        ) : (
+          <p className="status-explanation">
+            {statsError
+              ? 'Source-inspection metrics could not be loaded.'
+              : stats
+                ? 'Source-inspection coverage is unavailable in this stats cache until its next refresh.'
+                : 'Loading source-inspection coverage...'}
+          </p>
+        )}
+        <p className="status-explanation" style={{ marginTop: 8 }}>
+          Version 1 compares upstream default-branch files against pinned Node 24 builds of{' '}
+          <a href="https://github.com/actions/typescript-action/blob/57b9acc0d972b482f0db345fa09703f3612fda95/dist/index.js">the TypeScript template</a>{' '}
+          and{' '}
+          <a href="https://github.com/actions/javascript-action/blob/1fead38ed9c0cc1cee241ecea2e5b3e28772eab6/dist/index.js">the JavaScript template</a>,
+          plus the{' '}
+          <a href="https://github.com/actions/hello-world-docker-action/tree/8bcd8e1af3c095561f1043123848fc8b2db0f189">Docker Hello World example</a>{' '}
+          (Dockerfile and exact entrypoint.sh blob). A match is limited to those checked files;
+          it is not proof that the whole repository is an unchanged copy.
+        </p>
+        <p className="status-explanation" style={{ marginTop: 8 }}>
+          These are stored observations and may be stale. They do not inspect published releases
+          or guarantee that a mirror has the same commit. Non-matches are only relative to the
+          supported pinned references, not proof of original code. Unsupported runtimes, paths,
+          hook-bearing definitions, invalid observations, and failed checks are unknown;
+          no observation means uninspected. Coverage includes archived repositories and is
+          not extrapolated to uninspected Actions or to the entire Marketplace.
         </p>
       </div>
 
