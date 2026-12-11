@@ -3,6 +3,7 @@ import { Action, ActionStats } from '../types/Action';
 import { actionsService } from '../services/actionsService';
 import { AnimatedCounter } from '../components/AnimatedCounter';
 import { NavBar } from '../components/NavBar';
+import { latestReleaseState, releaseCoverage, LatestReleaseState } from '../services/immutableReleases';
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                               */
@@ -373,6 +374,17 @@ export const StateOfActionsPage: React.FC = () => {
     { label: 'Not checked yet', value: computed.immutableNotCheckedCount, color: 'var(--c-text-3)' },
   ];
   const immutableChecked = computed.immutableEnabledCount + computed.immutableDisabledCount + computed.immutableUnknownCount;
+  const releaseStates: Record<LatestReleaseState, number> = { immutable: 0, notImmutable: 0, unknown: 0, noReleases: 0, unavailable: 0 };
+  const releaseTotals = { immutable: 0, notImmutable: 0, unknown: 0 };
+  for (const action of actions) {
+    releaseStates[latestReleaseState(action)]++;
+    const coverage = releaseCoverage(action);
+    if (coverage) {
+      releaseTotals.immutable += coverage.immutableCount;
+      releaseTotals.notImmutable += coverage.notImmutableCount;
+      releaseTotals.unknown += coverage.unknownCount;
+    }
+  }
 
   return (
     <div className="app">
@@ -449,15 +461,28 @@ export const StateOfActionsPage: React.FC = () => {
           </div>
         </div>
         <div className="soa-card">
-          <div className="soa-card-title">Immutable Releases</div>
+          <div className="soa-card-title">Immutable Release Policy</div>
           <div style={{ fontSize: 12, color: 'var(--c-text-3)', marginBottom: 12 }}>
             {loadingActions
               ? 'Loading...'
-              : `${pct(computed.immutableEnabledCount, immutableChecked)} of checked actions have immutable releases enabled`}
+              : `${pct(computed.immutableEnabledCount, immutableChecked)} of checked actions report the policy enabled; this does not establish release immutability.`}
           </div>
           {immutableSlices.map(sl => (
             <BarRow key={sl.label} label={sl.label} count={sl.value} total={total} color={sl.color} />
           ))}
+        </div>
+      </div>
+
+      <div className="soa-grid soa-grid-2">
+        <div className="soa-card" data-testid="immutable-release-observations">
+          <div className="soa-card-title">Latest Observed Published Release</div>
+          <p>One latest observed release per action, not all releases. Observations may be stale; policy is measured separately.</p>
+          <BarRow label="Immutable" count={releaseStates.immutable} total={total} color="var(--c-green)" />
+          <BarRow label="Not immutable" count={releaseStates.notImmutable} total={total} color="var(--c-red)" />
+          <BarRow label="Unknown state" count={releaseStates.unknown} total={total} color="var(--c-amber)" />
+          <BarRow label="No observed releases" count={releaseStates.noReleases} total={total} color="var(--c-text-3)" />
+          <BarRow label="Coverage unavailable" count={releaseStates.unavailable} total={total} color="var(--c-text-3)" />
+          <p>Across up to 10 recent present published releases per action: {releaseTotals.immutable.toLocaleString()} immutable, {releaseTotals.notImmutable.toLocaleString()} not immutable, {releaseTotals.unknown.toLocaleString()} unknown. These are action-level observations, not necessarily unique releases.</p>
         </div>
       </div>
 

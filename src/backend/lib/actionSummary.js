@@ -87,6 +87,22 @@ function readImmutableReleasePolicy(payload) {
     : undefined;
 }
 
+function readImmutableReleaseCoverage(payload) {
+  const c = payload.immutableReleaseCoverage;
+  if (!c || typeof c !== 'object') return undefined;
+  const { releasesConsidered, immutableCount, notImmutableCount, unknownCount, latestReleaseImmutable } = c;
+  const counts = [releasesConsidered, immutableCount, notImmutableCount, unknownCount];
+  if (!counts.every(n => Number.isInteger(n) && n >= 0 && n <= 10) ||
+      immutableCount + notImmutableCount + unknownCount !== releasesConsidered ||
+      !['immutable', 'notImmutable', 'unknown'].includes(latestReleaseImmutable) ||
+      (latestReleaseImmutable === 'immutable' && immutableCount === 0) ||
+      (latestReleaseImmutable === 'notImmutable' && notImmutableCount === 0) ||
+      (latestReleaseImmutable === 'unknown' && releasesConsidered > 0 && unknownCount === 0)) {
+    return undefined;
+  }
+  return { releasesConsidered, immutableCount, notImmutableCount, unknownCount, latestReleaseImmutable };
+}
+
 // `verified` has arrived as a boolean, the number 1, and the strings
 // 'true'/'1' depending on which pipeline version wrote the record.
 function readVerified(payload) {
@@ -150,6 +166,7 @@ function toActionSummary(payload) {
     description: readDescription(payload),
     verified: readVerified(payload),
     immutableReleasePolicy: readImmutableReleasePolicy(payload),
+    immutableReleaseCoverage: readImmutableReleaseCoverage(payload),
     ossf: payload.ossf === true || ossfScore !== null,
     ossfScore: ossfScore === null ? 0 : ossfScore,
     vulnerabilityStatus: {

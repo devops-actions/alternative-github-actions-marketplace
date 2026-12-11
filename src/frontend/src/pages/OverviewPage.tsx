@@ -6,6 +6,7 @@ import { normalizeRepoName, matchesSearchQuery, isActionVerified, isGitHubOwnedA
 import { AnimatedCounter } from '../components/AnimatedCounter';
 import { NavBar } from '../components/NavBar';
 import { GitHubOwnedBadge } from '../components/GitHubOwnedBadge';
+import { latestReleaseState, LatestReleaseState } from '../services/immutableReleases';
 
 const PAGE_SIZE = 12;
 const OVERVIEW_STATE_KEY = 'overviewState:v1';
@@ -27,6 +28,7 @@ type OverviewUiState = {
   scrollY?: number;
   openssfFilter?: 'all' | 'above5' | 'above7';
   githubOwnedFilter?: 'all' | 'only' | 'hide';
+  immutableFilter?: 'all' | LatestReleaseState;
 };
 
 function readOverviewState(): Partial<OverviewUiState> | null {
@@ -85,6 +87,10 @@ export const OverviewPage: React.FC = () => {
     const candidate = (initialPersisted as any)?.githubOwnedFilter as string | undefined;
     return candidate === 'only' || candidate === 'hide' ? candidate : 'all';
   });
+  const [immutableFilter, setImmutableFilter] = useState<'all' | LatestReleaseState>(() => {
+    const value = initialPersisted?.immutableFilter;
+    return value === 'immutable' || value === 'notImmutable' || value === 'unknown' || value === 'noReleases' || value === 'unavailable' ? value : 'all';
+  });
   const [sortBy, setSortBy] = useState<'updated' | 'dependents'>(() => (initialPersisted?.sortBy === 'dependents' ? 'dependents' : 'updated'));
   const [currentPage, setCurrentPage] = useState(() => {
     const candidate = Number(initialPersisted?.currentPage);
@@ -104,7 +110,8 @@ export const OverviewPage: React.FC = () => {
     verifiedFilter,
     sortBy,
     openssfFilter,
-    githubOwnedFilter
+    githubOwnedFilter,
+    immutableFilter
   });
   const restoredScrollRef = useRef(false);
 
@@ -149,6 +156,7 @@ export const OverviewPage: React.FC = () => {
     setOpenssfFilter('all');
     setSortBy('updated');
     setGithubOwnedFilter('all');
+    setImmutableFilter('all');
     setCurrentPage(1);
     try {
       sessionStorage.removeItem(OVERVIEW_STATE_KEY);
@@ -228,9 +236,10 @@ export const OverviewPage: React.FC = () => {
       sortBy,
       openssfFilter,
       githubOwnedFilter,
+      immutableFilter,
       currentPage
     });
-  }, [searchQuery, typeFilter, showVerifiedOnly, verifiedFilter, archivedFilter, activityFilter, sortBy, openssfFilter, githubOwnedFilter, currentPage]);
+  }, [searchQuery, typeFilter, showVerifiedOnly, verifiedFilter, archivedFilter, activityFilter, sortBy, openssfFilter, githubOwnedFilter, immutableFilter, currentPage]);
 
   // Memoize filter+sort to avoid recomputing on every render.
   // Uses deferredSearchQuery so typing does not block the UI.
@@ -296,6 +305,9 @@ export const OverviewPage: React.FC = () => {
     } else if (githubOwnedFilter === 'hide') {
       filtered = filtered.filter(action => !isGitHubOwnedAction(action));
     }
+    if (immutableFilter !== 'all') {
+      filtered = filtered.filter(action => latestReleaseState(action) === immutableFilter);
+    }
 
     // Apply sorting
     return [...filtered].sort((a, b) => {
@@ -310,7 +322,7 @@ export const OverviewPage: React.FC = () => {
         return bDate - aDate; // Descending (most recent first)
       }
     });
-  }, [actions, deferredSearchQuery, typeFilter, showVerifiedOnly, archivedFilter, activityFilter, verifiedFilter, sortBy, openssfFilter, githubOwnedFilter]);
+  }, [actions, deferredSearchQuery, typeFilter, showVerifiedOnly, archivedFilter, activityFilter, verifiedFilter, sortBy, openssfFilter, githubOwnedFilter, immutableFilter]);
 
   // Reset page to 1 when filter criteria change; clamp when only the actions list updates.
   useEffect(() => {
@@ -324,9 +336,10 @@ export const OverviewPage: React.FC = () => {
       prev.activityFilter !== activityFilter ||
       prev.sortBy !== sortBy ||
       prev.openssfFilter !== openssfFilter ||
-      prev.githubOwnedFilter !== githubOwnedFilter;
+      prev.githubOwnedFilter !== githubOwnedFilter ||
+      prev.immutableFilter !== immutableFilter;
 
-    prevFiltersRef.current = { searchQuery: deferredSearchQuery, typeFilter, showVerifiedOnly, archivedFilter, activityFilter, verifiedFilter, sortBy, openssfFilter, githubOwnedFilter };
+    prevFiltersRef.current = { searchQuery: deferredSearchQuery, typeFilter, showVerifiedOnly, archivedFilter, activityFilter, verifiedFilter, sortBy, openssfFilter, githubOwnedFilter, immutableFilter };
 
     const nextTotalPages = Math.max(1, Math.ceil(filteredActions.length / PAGE_SIZE));
     if (filtersChanged) {
@@ -334,7 +347,7 @@ export const OverviewPage: React.FC = () => {
     } else {
       setCurrentPage(p => Math.min(Math.max(p, 1), nextTotalPages));
     }
-  }, [filteredActions, deferredSearchQuery, typeFilter, showVerifiedOnly, archivedFilter, activityFilter, verifiedFilter, sortBy, openssfFilter, githubOwnedFilter]);
+  }, [filteredActions, deferredSearchQuery, typeFilter, showVerifiedOnly, archivedFilter, activityFilter, verifiedFilter, sortBy, openssfFilter, githubOwnedFilter, immutableFilter]);
 
   useEffect(() => {
     if (restoredScrollRef.current) {
@@ -397,6 +410,10 @@ export const OverviewPage: React.FC = () => {
       showVerifiedOnly,
       archivedFilter,
       activityFilter,
+      verifiedFilter,
+      openssfFilter,
+      githubOwnedFilter,
+      immutableFilter,
       sortBy,
       currentPage,
       scrollY: window.scrollY
@@ -622,6 +639,18 @@ export const OverviewPage: React.FC = () => {
           </div>
 
           <div className="filter-group">
+            <label htmlFor="filter-immutable">Latest observed release:</label>
+            <select id="filter-immutable" data-testid="filter-immutable" value={immutableFilter} onChange={e => setImmutableFilter(e.target.value as 'all' | LatestReleaseState)}>
+              <option value="all">All release states</option>
+              <option value="immutable">Immutable</option>
+              <option value="notImmutable">Not immutable</option>
+              <option value="unknown">Unknown state</option>
+              <option value="noReleases">No observed releases</option>
+              <option value="unavailable">Coverage unavailable</option>
+            </select>
+          </div>
+
+          <div className="filter-group">
             <label>Sort by:</label>
             <button data-testid="sort-updated"
               className={sortBy === 'updated' ? 'active' : ''}
@@ -637,7 +666,8 @@ export const OverviewPage: React.FC = () => {
             </button>
           </div>
           <p>Used by sorts results; it does not filter them. Low-activity means fewer than 10
-            dependents and no repository update in 30 days. Unknown counts are not classified as low-activity.</p>
+            dependents and no repository update in 30 days. Unknown counts are not classified as low-activity.
+            Release state reflects the latest observed published release, not all releases or the current repository policy.</p>
         </div>
       </div>
 

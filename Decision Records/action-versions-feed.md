@@ -25,6 +25,14 @@ rebuilt daily server-side, downloaded by clients at most once a day.
 ### Why a second feed rather than extending the overview snapshot
 
 The overview snapshot exists to make the website's first paint fast, and its
+release-coverage projection includes only counts and the latest observed state
+from the collector's up-to-ten recent, currently present published releases.
+Missing or invalid coverage remains unavailable, while a measured empty set is
+distinct. The marketplace filter and state page describe observations, not the
+repository policy or all releases; snapshot data may be stale. Historical
+observations and commit SHAs remain outside this projection.
+
+The overview snapshot's
 projection is explicitly scoped to "fields the overview and state pages read".
 Adding SHA data would grow a payload on the page-load hot path by roughly 25% to
 carry data the website never renders.
