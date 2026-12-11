@@ -131,7 +131,7 @@ function toActionSummary(payload) {
   // a "999+" suffix or thousands separators). The UI parses strings, so
   // normalise to one.
   const dependentsCount = dependents.dependents === undefined || dependents.dependents === null
-    ? '0'
+    ? null
     : String(dependents.dependents);
 
   return {

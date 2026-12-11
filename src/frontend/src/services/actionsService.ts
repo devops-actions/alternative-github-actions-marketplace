@@ -43,28 +43,28 @@ const API_BASE_URL = getApiBaseUrl();
 
 // Parses a dependents count string that may end with "+" (e.g. "999+").
 // Returns a numeric value suitable for sorting; "999+" sorts above "999".
-export function parseDependentsCount(value: string | undefined): number {
-  if (!value) return 0;
-  const isPlus = value.endsWith('+');
+export function parseDependentsCount(value: string | null | undefined): number | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  if (!/^(?:\d+|\d{1,3}(?:,\d{3})+)\+?$/.test(trimmed)) return null;
+  const isPlus = trimmed.endsWith('+');
   // Values may be comma-formatted (e.g. "15,356,161"); parseInt stops at the
   // first non-digit character, so strip thousands separators first or large
   // counts get silently truncated (e.g. "16,842,392" -> 16).
-  const digitsOnly = value.replace(/,/g, '');
+  const digitsOnly = trimmed.replace(/,/g, '');
   const num = parseInt(digitsOnly, 10);
-  if (!Number.isFinite(num)) return 0;
+  if (!Number.isSafeInteger(num)) return null;
   // Fractional bump ensures "999+" sorts strictly above "999".
   return isPlus ? num + 0.5 : num;
 }
 
 // Formats a dependents count string for display, preserving any "+" suffix.
-export function formatDependentsCount(value: string | undefined): string {
-  if (!value) return '0';
-  const isPlus = value.endsWith('+');
-  // Strip thousands separators before parsing; see parseDependentsCount.
-  const digitsOnly = value.replace(/,/g, '');
-  const num = parseInt(digitsOnly, 10);
-  if (!Number.isFinite(num)) return '0';
-  return isPlus ? `${num.toLocaleString()}+` : num.toLocaleString();
+export function formatDependentsCount(value: string | null | undefined): string {
+  const count = parseDependentsCount(value);
+  if (count === null) return 'Unknown';
+  return value?.trim().endsWith('+')
+    ? `${Math.floor(count).toLocaleString()}+`
+    : count.toLocaleString();
 }
 
 function normalizeStringArray(value: unknown): string[] {
@@ -101,7 +101,7 @@ function normalizeAction(raw: unknown): Action {
   // Be defensive with a couple of frequently read fields.
   const dependents = action.dependents && typeof action.dependents === 'object'
     ? action.dependents
-    : { dependents: '0', dependentsLastUpdated: '' };
+    : { dependents: null, dependentsLastUpdated: '' };
 
   if (dependents && typeof dependents.dependents === 'number') {
     dependents.dependents = String(dependents.dependents);

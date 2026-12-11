@@ -186,6 +186,11 @@ export const DetailPage: React.FC = () => {
           </div>
         </div>
 
+        {action.actionType.actionType === 'Error downloading file' && (
+          <p>The collector reported an error downloading the action definition. Details of the
+            error are not available in this record.</p>
+        )}
+
         <div className="info-grid">
           <div className={`info-card ${action.repoInfo.archived ? 'archived' : ''}`}>
             <h3>Used by</h3>

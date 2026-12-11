@@ -29,6 +29,12 @@ projection is explicitly scoped to "fields the overview and state pages read".
 Adding SHA data would grow a payload on the page-load hot path by roughly 25% to
 carry data the website never renders.
 
+The overview snapshot preserves an absent dependents count as `null`, rather
+than manufacturing zero. Empty or malformed counts are also unknown to the
+frontend. Known zero remains zero; unknown counts sort after known counts and
+are not classified as low-activity. Existing snapshots may contain previously
+defaulted zeroes that cannot be distinguished until rebuilt from source records.
+
 Rejected alternatives:
 
 - **Extend `lib/actionSummary.js`.** One endpoint, one blob, one scan, but it

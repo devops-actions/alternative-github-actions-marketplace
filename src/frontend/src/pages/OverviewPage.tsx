@@ -61,7 +61,7 @@ export const OverviewPage: React.FC = () => {
   const deferredSearchQuery = useDeferredValue(searchQuery);
   const [typeFilter, setTypeFilter] = useState<ActionTypeFilter>(() => {
     const candidate = initialPersisted?.typeFilter;
-    const supported: ActionTypeFilter[] = ['All', 'Node', 'Docker', 'Composite', 'Unknown', 'No file found'];
+    const supported: ActionTypeFilter[] = ['All', 'Node', 'Docker', 'Composite', 'Unknown', 'No file found', 'Error downloading file'];
     return candidate && supported.includes(candidate) ? candidate : 'All';
   });
   const [showVerifiedOnly, setShowVerifiedOnly] = useState(() => Boolean(initialPersisted?.showVerifiedOnly));
@@ -124,6 +124,14 @@ export const OverviewPage: React.FC = () => {
       return;
     }
 
+    if (type === 'Error downloading file') {
+      clearFilters();
+      setArchivedFilter('show');
+      setActivityFilter('show');
+      setTypeFilter(type);
+      return;
+    }
+
     const supportedTypes: ActionTypeFilter[] = ['Node', 'Docker', 'Composite', 'Unknown', 'No file found'];
     if (supportedTypes.includes(type as ActionTypeFilter)) {
       setTypeFilter(type as ActionTypeFilter);
@@ -135,6 +143,7 @@ export const OverviewPage: React.FC = () => {
     setSearchQuery('');
     setTypeFilter('All');
     setShowVerifiedOnly(false);
+    setVerifiedFilter('all');
     setArchivedFilter('hide');
     setActivityFilter('hide');
     setOpenssfFilter('all');
@@ -264,7 +273,7 @@ export const OverviewPage: React.FC = () => {
       const isLowActivity = (action: Action) => {
         const deps = parseDependentsCount(action?.dependents?.dependents);
         const updatedAt = new Date(action?.repoInfo?.updated_at || 0);
-        return deps < LOW_ACTIVITY_DEPENDENTS_THRESHOLD && updatedAt < staleDate;
+        return deps !== null && deps < LOW_ACTIVITY_DEPENDENTS_THRESHOLD && updatedAt < staleDate;
       };
       if (activityFilter === 'only') {
         filtered = filtered.filter(isLowActivity);
@@ -293,7 +302,7 @@ export const OverviewPage: React.FC = () => {
       if (sortBy === 'dependents') {
         const aDeps = parseDependentsCount(a?.dependents?.dependents);
         const bDeps = parseDependentsCount(b?.dependents?.dependents);
-        return bDeps - aDeps; // Descending
+        return (bDeps ?? -1) - (aDeps ?? -1); // Descending; unknown counts last
       } else {
         // Sort by updated date
         const aDate = new Date(a?.repoInfo?.updated_at || 0).getTime();
@@ -368,7 +377,7 @@ export const OverviewPage: React.FC = () => {
   // roughly 70% of the dataset. Without spelling that out, the two numbers just
   // look like they disagree.
   const hiddenByFilters = Math.max(0, actions.length - filteredActions.length);
-  const hasActiveFilters = hiddenByFilters > 0;
+  const hasActiveFilters = hiddenByFilters > 0 || typeFilter === 'Error downloading file';
 
   const handleActionClick = (action: Action, event?: React.MouseEvent) => {
     const detailUrl = `/action/${encodeURIComponent(action.owner)}/${encodeURIComponent(action.name)}`;
@@ -556,6 +565,14 @@ export const OverviewPage: React.FC = () => {
           >
             No file found
           </button>
+          {(stats.byType['Error downloading file'] !== undefined || typeFilter === 'Error downloading file') && (
+            <button
+              className={typeFilter === 'Error downloading file' ? 'active' : ''}
+              onClick={() => setTypeFilter(typeFilter === 'Error downloading file' ? 'All' : 'Error downloading file')}
+            >
+              Error downloading file
+            </button>
+          )}
         </div>
 
         <div className="controls-row">
@@ -619,6 +636,8 @@ export const OverviewPage: React.FC = () => {
               Used by
             </button>
           </div>
+          <p>Used by sorts results; it does not filter them. Low-activity means fewer than 10
+            dependents and no repository update in 30 days. Unknown counts are not classified as low-activity.</p>
         </div>
       </div>
 

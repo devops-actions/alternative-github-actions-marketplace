@@ -146,9 +146,12 @@ test.describe('dependents count parsing', () => {
     expect(parseDependentsCount('999')).toBe(999);
     expect(parseDependentsCount('999+')).toBe(999.5);
     expect(parseDependentsCount('1,234+')).toBe(1234.5);
-    expect(parseDependentsCount(undefined)).toBe(0);
-    expect(parseDependentsCount('')).toBe(0);
-    expect(parseDependentsCount('not-a-number')).toBe(0);
+    expect(parseDependentsCount('0')).toBe(0);
+    expect(parseDependentsCount(undefined)).toBeNull();
+    expect(parseDependentsCount(null)).toBeNull();
+    expect(parseDependentsCount('')).toBeNull();
+    expect(parseDependentsCount('not-a-number')).toBeNull();
+    expect(parseDependentsCount('12oops')).toBeNull();
   });
 
   test('formatDependentsCount strips thousands separators instead of truncating', () => {
@@ -159,8 +162,10 @@ test.describe('dependents count parsing', () => {
     expect(formatDependentsCount('999')).toBe('999');
     expect(formatDependentsCount('999+')).toBe('999+');
     expect(formatDependentsCount('1,234+')).toBe(`${(1234).toLocaleString()}+`);
-    expect(formatDependentsCount(undefined)).toBe('0');
-    expect(formatDependentsCount('')).toBe('0');
-    expect(formatDependentsCount('not-a-number')).toBe('0');
+    expect(formatDependentsCount('0')).toBe('0');
+    expect(formatDependentsCount(undefined)).toBe('Unknown');
+    expect(formatDependentsCount(null)).toBe('Unknown');
+    expect(formatDependentsCount('')).toBe('Unknown');
+    expect(formatDependentsCount('not-a-number')).toBe('Unknown');
   });
 });
