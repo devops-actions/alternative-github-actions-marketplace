@@ -14,6 +14,7 @@ describe('toActionSummary', () => {
     openssf_score: 8.4,
     vulnerabilityStatus: { critical: 1, high: 2, lastUpdated: '2026-07-01' },
     immutableReleasePolicy: 'enabled',
+    immutableReleaseCoverage: undefined,
     // Fields the list pages never read; must not survive the projection.
     versionShaMap: { 'v4.2.0': 'abc123' },
     tagInfo: ['v4', 'v4.2'],
@@ -159,5 +160,15 @@ describe('toActionSummary', () => {
   it('reports immutableReleasePolicy as undefined when absent or not yet a recognised state', () => {
     expect(toActionSummary({ owner: 'o', name: 'n' }).immutableReleasePolicy).toBeUndefined();
     expect(toActionSummary({ owner: 'o', name: 'n', immutableReleasePolicy: 'bogus' }).immutableReleasePolicy).toBeUndefined();
+  });
+
+  it('projects bounded release coverage without observations or extra fields', () => {
+    const coverage = { releasesConsidered: 3, immutableCount: 1, notImmutableCount: 1, unknownCount: 1, latestReleaseImmutable: 'immutable', summary: 'extra', knownCount: 2 };
+    expect(toActionSummary({ owner: 'o', name: 'n', immutableReleaseCoverage: coverage }).immutableReleaseCoverage)
+      .toEqual({ releasesConsidered: 3, immutableCount: 1, notImmutableCount: 1, unknownCount: 1, latestReleaseImmutable: 'immutable' });
+    expect(toActionSummary({ owner: 'o', name: 'n', immutableReleaseCoverage: { ...coverage, immutableCount: 2 } }).immutableReleaseCoverage).toBeUndefined();
+    expect(toActionSummary({ owner: 'o', name: 'n', immutableReleaseCoverage: { ...coverage, latestReleaseImmutable: 'other' } }).immutableReleaseCoverage).toBeUndefined();
+    expect(toActionSummary({ owner: 'o', name: 'n', immutableReleaseCoverage: { releasesConsidered: 0, immutableCount: 0, notImmutableCount: 0, unknownCount: 0, latestReleaseImmutable: 'unknown' } }).immutableReleaseCoverage.releasesConsidered).toBe(0);
+    expect(toActionSummary({ owner: 'o', name: 'n' }).immutableReleaseCoverage).toBeUndefined();
   });
 });

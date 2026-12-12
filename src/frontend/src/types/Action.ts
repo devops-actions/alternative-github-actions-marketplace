@@ -45,6 +45,8 @@ export interface Action {
   /** Tri-state current immutable-release policy for the repo, as observed by actions-marketplace-checks. Absent until that collector has run for this action. */
   immutableReleasePolicy?: 'enabled' | 'disabled' | 'unknown';
   immutableReleaseSummary?: string;
+  /** Latest observations of up to ten currently present published releases. */
+  immutableReleaseCoverage?: ImmutableReleaseCoverage;
   _metadata?: {
     partitionKey: string;
     rowKey: string;
@@ -52,6 +54,14 @@ export interface Action {
     etag?: string;
     lastSyncedUtc?: string;
   };
+}
+
+export interface ImmutableReleaseCoverage {
+  releasesConsidered: number;
+  immutableCount: number;
+  notImmutableCount: number;
+  unknownCount: number;
+  latestReleaseImmutable: 'immutable' | 'notImmutable' | 'unknown';
 }
 
 export type ActionTypeFilter = 'All' | Action['actionType']['actionType'];
