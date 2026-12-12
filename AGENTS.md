@@ -59,6 +59,11 @@ Direct writers must use `prepareActionEntity` so the immutable blob is written
 and verified before its Table reference is committed. Never delete blobs in a
 request path or make the `snapshots` container public.
 
+Collectors that merge updates use the separate authoritative read and conditional
+write contract in `src/backend/README.md`; never retry stale bodies or downgrade
+a failed precondition to a legacy unconditional upload. Legacy prefixed-only
+rows fail closed, and concurrent legacy-key writers cannot participate safely.
+
 The Function App uses `ACTIONS_TABLE_URL` and `ACTIONS_BLOB_URL` with managed
 identity in the deployed configuration. `assignTableDataContributor` and
 `assignBlobDataContributor` default to `false`; when using managed identity,
