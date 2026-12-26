@@ -6,15 +6,11 @@ import { normalizeRepoName, matchesSearchQuery, isActionVerified, isGitHubOwnedA
 import { AnimatedCounter } from '../components/AnimatedCounter';
 import { NavBar } from '../components/NavBar';
 import { GitHubOwnedBadge } from '../components/GitHubOwnedBadge';
+import { formatAge, isLowUsageAndStale, LOW_USAGE_DEPENDENTS_THRESHOLD, parseUpdatedAt, STALE_DAYS } from '../services/activity';
 import { latestReleaseState, LatestReleaseState } from '../services/immutableReleases';
 
 const PAGE_SIZE = 12;
 const OVERVIEW_STATE_KEY = 'overviewState:v1';
-
-// Thresholds for the low-activity filter:
-// an action is considered low-activity when BOTH conditions are true.
-const LOW_ACTIVITY_DEPENDENTS_THRESHOLD = 10;
-const LOW_ACTIVITY_STALE_DAYS = 30;
 
 type OverviewUiState = {
   searchQuery: string;
@@ -51,6 +47,14 @@ function writeOverviewState(state: OverviewUiState) {
     // ignore
   }
 }
+
+const UpdatedAge: React.FC<{ value?: string }> = ({ value }) => {
+  const date = parseUpdatedAt(value);
+  if (!date) return <>Unknown</>;
+  return (
+    <time dateTime={date.toISOString()} title={date.toLocaleDateString()}>{formatAge(date)}</time>
+  );
+};
 
 export const OverviewPage: React.FC = () => {
   const initialPersisted = readOverviewState();
@@ -275,20 +279,10 @@ export const OverviewPage: React.FC = () => {
       filtered = filtered.filter(action => action?.repoInfo?.archived !== true);
     }
 
-    // Filter by low-activity: dependents below threshold AND not updated within the stale window.
     if (activityFilter !== 'show') {
-      const staleDate = new Date();
-      staleDate.setDate(staleDate.getDate() - LOW_ACTIVITY_STALE_DAYS);
-      const isLowActivity = (action: Action) => {
-        const deps = parseDependentsCount(action?.dependents?.dependents);
-        const updatedAt = new Date(action?.repoInfo?.updated_at || 0);
-        return deps !== null && deps < LOW_ACTIVITY_DEPENDENTS_THRESHOLD && updatedAt < staleDate;
-      };
-      if (activityFilter === 'only') {
-        filtered = filtered.filter(isLowActivity);
-      } else {
-        filtered = filtered.filter(action => !isLowActivity(action));
-      }
+      const now = Date.now();
+      const wanted = activityFilter === 'only';
+      filtered = filtered.filter(action => isLowUsageAndStale(action, now) === wanted);
     }
 
     // Filter by OpenSSF score threshold
@@ -386,7 +380,7 @@ export const OverviewPage: React.FC = () => {
   const showingTo = Math.min(currentPage * PAGE_SIZE, filteredActions.length);
 
   // The stat tiles report database totals while the grid reports what survives
-  // the filters, and the defaults (hide archived, hide low-activity) remove
+  // the filters, and the defaults (hide archived, hide low usage & stale) remove
   // roughly 70% of the dataset. Without spelling that out, the two numbers just
   // look like they disagree.
   const hiddenByFilters = Math.max(0, actions.length - filteredActions.length);
@@ -612,11 +606,11 @@ export const OverviewPage: React.FC = () => {
           </div>
 
           <div className="filter-group">
-            <label>Low-activity:</label>
+            <label>Low usage &amp; stale:</label>
             <select data-testid="filter-activity" value={activityFilter} onChange={e => setActivityFilter(e.target.value as any)}>
-              <option value="hide">Hide low-activity</option>
+              <option value="hide">Hide low usage &amp; stale</option>
               <option value="show">Show all</option>
-              <option value="only">Only low-activity</option>
+              <option value="only">Only low usage &amp; stale</option>
             </select>
           </div>
 
@@ -665,8 +659,8 @@ export const OverviewPage: React.FC = () => {
               Used by
             </button>
           </div>
-          <p>Used by sorts results; it does not filter them. Low-activity means fewer than 10
-            dependents and no repository update in 30 days. Unknown counts are not classified as low-activity.
+          <p>Used by sorts results; it does not filter them. Low usage &amp; stale means fewer than {LOW_USAGE_DEPENDENTS_THRESHOLD}{' '}
+            dependents and no repository update in {STALE_DAYS} days. Actions with an unknown count or update date are not classified.
             Release state reflects the latest observed published release, not all releases or the current repository policy.</p>
         </div>
       </div>
@@ -754,9 +748,7 @@ export const OverviewPage: React.FC = () => {
                     <span>🕐</span>
                     <span>
                       Updated:{' '}
-                      {action?.repoInfo?.updated_at
-                        ? new Date(action.repoInfo.updated_at).toLocaleDateString()
-                        : 'Unknown'}
+                      <UpdatedAge value={action?.repoInfo?.updated_at} />
                     </span>
                   </div>
                 </div>

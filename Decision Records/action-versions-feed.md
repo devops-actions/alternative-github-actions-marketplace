@@ -40,7 +40,9 @@ carry data the website never renders.
 The overview snapshot preserves an absent dependents count as `null`, rather
 than manufacturing zero. Empty or malformed counts are also unknown to the
 frontend. Known zero remains zero; unknown counts sort after known counts and
-are not classified as low-activity. Existing snapshots may contain previously
+are not classified as low usage & stale (fewer than 10 dependents and no
+repository update in 90 days). A missing or malformed `updated_at` is likewise
+unknown and not classified, rather than treated as very old. Existing snapshots may contain previously
 defaulted zeroes that cannot be distinguished until rebuilt from source records.
 
 Rejected alternatives:

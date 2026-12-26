@@ -70,7 +70,8 @@ export const AboutPage: React.FC = () => {
         <p className="status-explanation" style={{ marginTop: 8 }}>
           Used by counts are periodically collected from GitHub's repository dependents page
           and may be stale or unavailable. Unknown is not zero. Sorting by used by does not
-          filter results; the low-activity filter only classifies actions with a known count.
+          filter results; the low usage &amp; stale filter only
+          classifies actions with a known count and a known update date.
         </p>
       </div>
 
