@@ -7,10 +7,17 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export const LOW_USAGE_DEPENDENTS_THRESHOLD = 10;
 export const STALE_DAYS = 90;
 
+const ISO_TIMESTAMP = /^(\d{4})-(\d{2})-(\d{2})T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
+
 // Returns null for a missing or malformed date: unknown is not "very old".
+// `new Date` alone is too lenient: it reads '0' as 2000 and rolls Feb 30 into March.
 export function parseUpdatedAt(value?: string | null): Date | null {
-  if (!value) return null;
-  const date = new Date(value);
+  const match = ISO_TIMESTAMP.exec(value || '');
+  if (!match) return null;
+  const [year, month, day] = match.slice(1).map(Number);
+  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  if (day > daysInMonth) return null;
+  const date = new Date(match[0]);
   return Number.isNaN(date.getTime()) ? null : date;
 }
 

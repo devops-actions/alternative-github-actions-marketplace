@@ -21,6 +21,16 @@ test.describe('low usage & stale classification', () => {
     expect(isLowUsageAndStale({}, NOW)).toBe(false);
     expect(parseUpdatedAt(undefined)).toBeNull();
   });
+
+  test('rejects malformed timestamps that Date would accept', () => {
+    for (const value of ['0', '2026', '2026-02-30T00:00:00Z', '2025-02-29T00:00:00Z', '2026-13-01T00:00:00Z', '2026-01-01T25:00:00Z']) {
+      expect(parseUpdatedAt(value), value).toBeNull();
+      expect(isLowUsageAndStale(action('0', value), NOW), value).toBe(false);
+    }
+    for (const value of ['2024-02-29T00:00:00Z', '2026-01-01T10:00:00.123Z', '2026-01-01T10:00:00.1234567+00:00']) {
+      expect(parseUpdatedAt(value), value).not.toBeNull();
+    }
+  });
 });
 
 test('formatAge picks a readable unit', () => {
