@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-test('used-by sorting and low-activity filtering distinguish unknown from zero', async ({ page }) => {
+test('used-by sorting and low usage & stale filtering distinguish unknown from zero', async ({ page }) => {
   const action = (name: string, count: string | null) => ({
     owner: 'example',
     name,
@@ -22,6 +22,29 @@ test('used-by sorting and low-activity filtering distinguish unknown from zero',
   await expect(page.locator('.action-card').filter({ hasText: 'zero' })).toContainText('0');
   await page.getByTestId('filter-activity').selectOption('only');
   await expect(page.locator('.action-name')).toHaveText(['zero']);
+});
+
+test('low usage & stale filter uses a 90-day cutoff, ignores missing dates, and shows card age', async ({ page }) => {
+  const daysAgo = (days: number) => new Date(Date.now() - days * 86400000 - 3600000).toISOString();
+  const action = (name: string, updatedAt: string) => ({
+    owner: 'example',
+    name,
+    actionType: { actionType: 'Node' },
+    repoInfo: { archived: false, updated_at: updatedAt },
+    dependents: { dependents: '0' }
+  });
+  const items = [action('nodate', ''), action('stale', daysAgo(91)), action('recent', daysAgo(31))];
+  await page.route('**/api/actions/snapshot', route => route.fulfill({ json: { items } }));
+  await page.route('**/api/actions/stats', route => route.fulfill({ json: { total: 3 } }));
+  await page.goto('/');
+
+  await expect(page.locator('.action-name')).toHaveText(['recent', 'nodate']);
+  const recent = page.locator('.action-card').filter({ hasText: 'recent' });
+  await expect(recent).toContainText('Updated: 31 days ago');
+  await expect(recent.locator('time')).toHaveAttribute('title', /\d/);
+  await expect(page.locator('.action-card').filter({ hasText: 'nodate' })).toContainText('Updated: Unknown');
+  await page.getByTestId('filter-activity').selectOption('only');
+  await expect(page.locator('.action-name')).toHaveText(['stale']);
 });
 
 test('download error tile reveals affected actions and reset restores defaults', async ({ page }) => {
