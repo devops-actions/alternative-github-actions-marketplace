@@ -270,8 +270,9 @@ body {
   width: 100%;
 }
 
+/* Takes nearly all spare width while sharing a line with the type filter. */
 .search-box {
-  flex: 1 1 380px;
+  flex: 999 1 380px;
   min-width: 220px;
 }
 
@@ -298,7 +299,9 @@ body {
 }
 
 .filter-group {
-  display: inline-flex;
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   background: var(--c-surface);
@@ -318,6 +321,7 @@ body {
 }
 
 .filter-group button {
+  flex: 1 0 auto;
   padding: 5px 13px;
   border: 1.5px solid var(--c-border);
   background: transparent;
@@ -358,6 +362,7 @@ body {
 }
 
 .filter-group select {
+  flex: 1 1 auto;
   padding: 6px 32px 6px 10px;
   font-size: 13px;
   font-weight: 500;
@@ -1060,9 +1065,11 @@ body {
 
   .controls {
     flex-direction: column;
+    align-items: stretch;
   }
 
   .search-box {
+    flex: none;
     min-width: 100%;
   }
 
