@@ -347,7 +347,7 @@ describe('ActionsMarketplaceClient', () => {
 
         expect(mockFetch).toHaveBeenCalledTimes(1);
         expect(mockFetch).toHaveBeenCalledWith(
-          'https://example.com/api/actions/list',
+          'https://example.com/api/actions/list?limit=1000',
           expect.objectContaining({
             method: 'GET',
             headers: { 'Accept': 'application/json' }
@@ -375,7 +375,7 @@ describe('ActionsMarketplaceClient', () => {
 
         expect(mockFetch).toHaveBeenCalledTimes(1);
         expect(mockFetch).toHaveBeenCalledWith(
-          'https://example.com/api/actions/list?owner=actions',
+          'https://example.com/api/actions/list?owner=actions&limit=1000',
           expect.objectContaining({
             method: 'GET'
           })
@@ -398,7 +398,7 @@ describe('ActionsMarketplaceClient', () => {
         await client.listActions();
 
         expect(mockFetch).toHaveBeenCalledWith(
-          'https://example.com/api/actions/list?code=test-key-123',
+          'https://example.com/api/actions/list?limit=1000&code=test-key-123',
           expect.anything()
         );
       });
@@ -421,6 +421,56 @@ describe('ActionsMarketplaceClient', () => {
         const result = await client.listActions({ limit: 1 });
 
         expect(result).toEqual(mockActions);
+      });
+
+      it('follows nextCursor until the listing is complete when no limit is given', async () => {
+        const client = new ActionsMarketplaceClient({
+          apiUrl: 'https://example.com'
+        });
+
+        const pages = [
+          { items: [{ owner: 'a', name: 'one' }], nextCursor: 'c/1=' },
+          { items: [], nextCursor: 'c2' },
+          { items: [{ owner: 'b', name: 'two' }], nextCursor: null }
+        ];
+        const mockFetch = jest.fn();
+        pages.forEach(page => mockFetch.mockResolvedValueOnce({ ok: true, json: async () => page }));
+        global.fetch = mockFetch;
+
+        const result = await client.listActions();
+
+        expect(result.map(a => a.name)).toEqual(['one', 'two']);
+        expect(mockFetch.mock.calls.map(([url]) => url)).toEqual([
+          'https://example.com/api/actions/list?limit=1000',
+          'https://example.com/api/actions/list?limit=1000&cursor=c%2F1%3D',
+          'https://example.com/api/actions/list?limit=1000&cursor=c2'
+        ]);
+      });
+
+      it('rejects instead of returning a partial listing when a later page fails', async () => {
+        const client = new ActionsMarketplaceClient({
+          apiUrl: 'https://example.com'
+        });
+
+        global.fetch = jest.fn()
+          .mockResolvedValueOnce({ ok: true, json: async () => ({ items: [{ owner: 'a', name: 'one' }], nextCursor: 'c1' }) })
+          .mockResolvedValueOnce({ ok: false, status: 502, text: async () => 'Bad gateway' });
+
+        await expect(client.listActions()).rejects.toThrow('Failed to list actions via HTTP API: 502 Bad gateway');
+      });
+
+      it('stops when the cursor does not advance', async () => {
+        const client = new ActionsMarketplaceClient({
+          apiUrl: 'https://example.com'
+        });
+
+        global.fetch = jest.fn().mockResolvedValue({
+          ok: true,
+          json: async () => ({ items: [], nextCursor: 'stuck' })
+        });
+
+        await expect(client.listActions()).rejects.toThrow('pagination cursor did not advance');
+        expect(global.fetch).toHaveBeenCalledTimes(2);
       });
 
       it('throws when the response is neither an array nor a paginated envelope', async () => {
@@ -489,7 +539,7 @@ describe('ActionsMarketplaceClient', () => {
         await client.listActions({ limit: -1 });
 
         expect(mockFetch).toHaveBeenCalledWith(
-          'https://example.com/api/actions/list',
+          'https://example.com/api/actions/list?limit=1000',
           expect.anything()
         );
       });

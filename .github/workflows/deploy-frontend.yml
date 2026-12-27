@@ -252,27 +252,27 @@ jobs:
             --name "$FUNCTION_APP_NAME" \
             --query "[?name=='CORS_ALLOWED_ORIGINS' || name=='CORS_ALLOW_ORIGINS'].{name:name,value:value}" -o table || true
 
-          echo "--- GET /actions/list with Origin header ---"
-          getCode=$(curl -sS -D /tmp/actions-list.headers -o /tmp/actions-list.json -w "%{http_code}" \
+          echo "--- GET /actions/snapshot with Origin header ---"
+          getCode=$(curl -sS --compressed -D /tmp/actions-snapshot.headers -o /tmp/actions-snapshot.json -w "%{http_code}" \
             -H "Origin: $FRONTEND_BASE_URL" \
-            "$API_BASE_URL/actions/list" || true)
-          sed -n '1,25p' /tmp/actions-list.headers || true
+            "$API_BASE_URL/actions/snapshot" || true)
+          sed -n '1,25p' /tmp/actions-snapshot.headers || true
           if [ "$getCode" != "200" ]; then
-            echo "::error::GET /actions/list failed (http=$getCode)"
+            echo "::error::GET /actions/snapshot failed (http=$getCode)"
             exit 1
           fi
-          head -c 200 /tmp/actions-list.json || true
+          head -c 200 /tmp/actions-snapshot.json || true
           echo
 
-          echo "--- OPTIONS preflight /actions/list ---"
-          optCode=$(curl -sS -D /tmp/actions-list.options.headers -o /dev/null -w "%{http_code}" -X OPTIONS \
+          echo "--- OPTIONS preflight /actions/snapshot ---"
+          optCode=$(curl -sS -D /tmp/actions-snapshot.options.headers -o /dev/null -w "%{http_code}" -X OPTIONS \
             -H "Origin: $FRONTEND_BASE_URL" \
             -H "Access-Control-Request-Method: GET" \
             -H "Access-Control-Request-Headers: content-type" \
-            "$API_BASE_URL/actions/list" || true)
-          sed -n '1,25p' /tmp/actions-list.options.headers || true
-          if [ "$optCode" != "204" ]; then
-            echo "::error::OPTIONS preflight for /actions/list failed (http=$optCode). Browser requests may fail due to CORS preflight."
+            "$API_BASE_URL/actions/snapshot" || true)
+          sed -n '1,25p' /tmp/actions-snapshot.options.headers || true
+          if [ "$optCode" != "204" ] && [ "$optCode" != "200" ]; then
+            echo "::error::OPTIONS preflight for /actions/snapshot failed (http=$optCode). Browser requests may fail due to CORS preflight."
             exit 1
           fi
 
@@ -296,7 +296,7 @@ jobs:
             -H "Access-Control-Request-Headers: content-type" \
             "$API_BASE_URL/actions/stats" || true)
           sed -n '1,25p' /tmp/actions-stats.options.headers || true
-          if [ "$statsOptCode" != "204" ]; then
+          if [ "$statsOptCode" != "204" ] && [ "$statsOptCode" != "200" ]; then
             echo "::error::OPTIONS preflight for /actions/stats failed (http=$statsOptCode). Browser requests may fail due to CORS preflight."
             exit 1
           fi

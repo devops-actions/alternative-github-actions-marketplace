@@ -32,6 +32,12 @@ Do not point frontend list pages back to `/actions/list`, which returns full
 records from a Table scan. Preserve the cached stats-row behavior and exclude
 the `statsCache` partition from action counts.
 
+Call `/actions/list` with a `limit` and follow `nextCursor`; the unpaged response
+no longer completes at the current dataset size.
+
+The pipeline that feeds this repository spans three others; see
+`Decision Records/cross-repo-data-flow.md`.
+
 Security posture and vulnerability details must remain server-side. Never
 surface them in the public UI or in AI tool output. A commit SHA absent from
 the dataset is `null` / unknown; never substitute a SHA from another version

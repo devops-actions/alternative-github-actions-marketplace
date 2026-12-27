@@ -136,7 +136,7 @@ Once DNS validation completes, your Static Web App will be accessible via the cu
 
 The frontend expects the following API endpoints:
 
-- `GET /api/actions/list` - Returns all actions
+- `GET /api/actions/snapshot` - Returns the precomputed overview of all actions
 - `GET /api/actions/{owner}/{name}` - Returns a specific action
 
 These endpoints are provided by the Azure Functions backend.
