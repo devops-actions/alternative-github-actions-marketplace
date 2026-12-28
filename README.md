@@ -2,7 +2,7 @@
 
 Alternative for the GitHub Marketplace, hosting my own version with more information and some default filtering that the official marketplace is missing
 
-[![Install - VS Code](https://img.shields.io/badge/Install-VS%20Code-007ACC)](https://marketplace.visualstudio.com/items?itemName=RobBos.actions-marketplace) [![VS Code installs](https://vsmarketplacebadges.dev/installs-short/RobBos.actions-marketplace.svg?label=VS%20Code%20installs)](https://marketplace.visualstudio.com/items?itemName=RobBos.actions-marketplace) [![Install - Open VSX](https://img.shields.io/badge/Install-Open%20VSX-00B4D8?logo=openvsx)](https://open-vsx.org/extension/RobBos/actions-marketplace) [![Open VSX installs](https://img.shields.io/open-vsx/dt/RobBos/actions-marketplace?label=Open%20VSX%20installs)](https://open-vsx.org/extension/RobBos/actions-marketplace)
+[![Install - VS Code](https://img.shields.io/badge/Install-VS%20Code-007ACC)](https://marketplace.visualstudio.com/items?itemName=RobBos.actions-marketplace) [![VS Code installs](https://vsmarketplacebadges.dev/installs-short/RobBos.actions-marketplace.svg?label=VS%20Code%20installs)](https://marketplace.visualstudio.com/items?itemName=RobBos.actions-marketplace) [![Install - Open VSX](https://img.shields.io/badge/Install-Open%20VSX-00B4D8?logo=openvsx)](https://open-vsx.org/extension/RobBos/actions-marketplace) [![Open VSX downloads](https://img.shields.io/open-vsx/dt/RobBos/actions-marketplace?label=Open%20VSX%20downloads)](https://open-vsx.org/extension/RobBos/actions-marketplace)
 
 ## Components
 
