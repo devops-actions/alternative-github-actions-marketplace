@@ -51,10 +51,10 @@
     "@azure/functions": "^4.17.1",
     "@cucumber/cucumber": "^13.3.0",
     "@eslint/js": "^10.0.1",
-    "@stryker-mutator/core": "^10.1.1",
-    "@stryker-mutator/jest-runner": "^10.1.1",
+    "@stryker-mutator/core": "^10.2.0",
+    "@stryker-mutator/jest-runner": "^10.2.0",
     "eslint": "^10.17.0",
-    "globals": "^17.15.0",
+    "globals": "^17.15.1",
     "jest": "^30.5.2"
   },
   "engines": {
