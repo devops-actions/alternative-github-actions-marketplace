@@ -30,7 +30,7 @@ export interface SnapshotEnvelope {
 export interface ActionEntry {
   owner: string;
   name: string;
-  /** Latest known version tag, or null when the action has no releases or tags. */
+  /** Latest known version tag, or null when the dataset has none. Not proof the action has no releases. */
   latestVersion: string | null;
   /** Commit SHA for `latestVersion`. Null means unknown, not "none". */
   latestSha: string | null;

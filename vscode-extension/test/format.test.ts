@@ -93,9 +93,17 @@ describe('formatResolutions', () => {
       .toContain(`recommended uses value: actions/checkout@${SHA_CHECKOUT_LATEST} # v7.0.1`);
   });
 
-  it('says a version is unpublished rather than leaving it blank', () => {
+  it('says a version is unknown rather than claiming there are no releases', () => {
     expect(formatResolutions(index.resolveMany(['someone/no-releases']), provenance))
-      .toContain('latest version: none published');
+      .toContain('latest version: UNKNOWN');
+  });
+
+  it('does not call a pin outdated or suggest a downgrade when the dataset is behind', () => {
+    const text = formatResolutions(index.resolveMany(['actions/checkout@v8.0.0']), provenance);
+    expect(text).toContain('do not downgrade it');
+    expect(text).not.toContain('newer version available');
+    expect(text).not.toContain('are behind the latest version');
+    expect(text).not.toContain('recommended uses value');
   });
 
   it('omits the advisory block when nothing is wrong', () => {
@@ -219,7 +227,7 @@ describe('formatActionDetail', () => {
     expect(text).toContain('action type: unknown');
     expect(text).toContain('node version: n/a');
     expect(text).toContain('latest release published: unknown');
-    expect(text).toContain('No releases or tags are recorded');
+    expect(text).toContain('The dataset has no releases or tags for this action');
   });
 
   it('reads the snake_case openssf score variant', () => {

@@ -350,8 +350,8 @@ export function getPanelHtml(webview: vscode.Webview): string {
       : 0;
 
     els.stats.appendChild(card(number(stats.total), 'actions in the dataset', types));
-    els.stats.appendChild(card(number(stats.withLatestVersion), 'with a published version',
-      number(stats.total - stats.withLatestVersion) + ' have no release or tag'));
+    els.stats.appendChild(card(number(stats.withLatestVersion), 'with a known version',
+      number(stats.total - stats.withLatestVersion) + ' have no version in the dataset'));
     els.stats.appendChild(card(number(stats.withSha), 'with a commit SHA',
       shaPercent + '% of versioned actions can be SHA-pinned'));
     els.stats.appendChild(card(number(stats.verified), 'verified owners'));

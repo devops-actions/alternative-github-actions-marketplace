@@ -70,6 +70,27 @@ describe('ActionIndex.resolve', () => {
     expect(index.resolve('actions/checkout@v6').isLatest).toBe(false);
   });
 
+  it('treats a floating minor pin inside the latest minor as up to date', () => {
+    expect(index.resolve('actions/checkout@v7.0').isLatest).toBe(true);
+    expect(index.resolve('actions/checkout@v6.0').isLatest).toBe(false);
+  });
+
+  it.each(['v7.0.2', 'v7.1', 'v8', 'v10.0.0'])('marks %s as newer than the dataset instead of outdated', (pin) => {
+    const result = index.resolve(`actions/checkout@${pin}`);
+    expect(result.pinIsNewer).toBe(true);
+    expect(result.isLatest).toBeNull();
+    expect(result.recommendedRef).toBeUndefined();
+  });
+
+  it.each(['v7', 'v7.0', 'v7.0.1', 'v6.9.9', 'main', 'v8-beta'])('does not mark %s as newer', (pin) => {
+    expect(index.resolve(`actions/checkout@${pin}`).pinIsNewer).toBe(false);
+  });
+
+  it('does not repeat the sub-path when a composite action has no SHA', () => {
+    const composite = indexOf([{ owner: 'o', name: 'repo_sub', latestVersion: 'v1.2.0' }]);
+    expect(composite.resolve('o/repo/sub@v1').recommendedRef).toBe('o/repo/sub@v1.2.0');
+  });
+
   it('resolves the SHA a floating major tag currently points at', () => {
     expect(index.resolve('actions/checkout@v6').requestedSha).toBe(SHA_CHECKOUT_V6);
   });

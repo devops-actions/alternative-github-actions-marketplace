@@ -3,4 +3,5 @@ dist/
 out/
 coverage/
 *.vsix
+release-notes.md
 .eslintcache

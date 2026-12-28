@@ -5,7 +5,7 @@
  * without a network or a running Functions host.
  */
 
-import { decodeSnapshot, type DecodedSnapshot } from './snapshot';
+import { decodeSnapshot, SnapshotFormatError, type DecodedSnapshot } from './snapshot';
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
@@ -63,18 +63,29 @@ export class MarketplaceApiClient {
     }
   }
 
-  private async request(path: string, init: RequestInit = {}): Promise<Response> {
+  /**
+   * Runs a request and hands the response to `handle`.
+   *
+   * The timeout covers `handle` too: the headers arrive long before the last
+   * byte of a multi-megabyte body, and a stalled body would otherwise leave the
+   * dataset "refreshing" forever.
+   */
+  private async request<T>(path: string, init: RequestInit, handle: (response: Response) => Promise<T>): Promise<T> {
     const url = `${this.baseUrl}${path}`;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.timeoutMs);
 
     try {
-      return await this.fetchImpl(url, {
+      const response = await this.fetchImpl(url, {
         ...init,
         signal: controller.signal,
         headers: { Accept: 'application/json', ...(init.headers ?? {}) }
       });
+      return await handle(response);
     } catch (error) {
+      if (error instanceof ApiError || error instanceof SnapshotFormatError) {
+        throw error;
+      }
       const message = error instanceof Error ? error.message : String(error);
       const aborted = error instanceof Error && error.name === 'AbortError';
       throw new ApiError(
@@ -99,12 +110,15 @@ export class MarketplaceApiClient {
       headers['If-None-Match'] = etag;
     }
 
-    const response = await this.request('/actions/versions', { method: 'GET', headers });
+    return this.request('/actions/versions', { method: 'GET', headers }, (response) =>
+      this.readSnapshotResponse(response, etag ?? null));
+  }
 
+  private async readSnapshotResponse(response: Response, etag: string | null): Promise<SnapshotFetchResult> {
     if (response.status === 304) {
       return {
         status: 'not-modified',
-        etag: response.headers.get('etag') ?? etag ?? null,
+        etag: response.headers.get('etag') ?? etag,
         generatedAt: response.headers.get('x-versions-generated-at')
       };
     }
@@ -158,20 +172,20 @@ export class MarketplaceApiClient {
    */
   async fetchActionDetail(owner: string, name: string): Promise<Record<string, unknown> | null> {
     const path = `/actions/${encodeURIComponent(owner)}/${encodeURIComponent(name)}`;
-    const response = await this.request(path, { method: 'GET' });
+    return this.request(path, { method: 'GET' }, async (response) => {
+      if (response.status === 404) {
+        return null;
+      }
 
-    if (response.status === 404) {
-      return null;
-    }
+      if (!response.ok) {
+        throw new ApiError(
+          `Action detail request failed with HTTP ${response.status}.`,
+          response.status,
+          response.status >= 500
+        );
+      }
 
-    if (!response.ok) {
-      throw new ApiError(
-        `Action detail request failed with HTTP ${response.status}.`,
-        response.status,
-        response.status >= 500
-      );
-    }
-
-    return (await response.json()) as Record<string, unknown>;
+      return (await response.json()) as Record<string, unknown>;
+    });
   }
 }
