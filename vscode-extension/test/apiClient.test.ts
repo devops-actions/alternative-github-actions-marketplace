@@ -154,6 +154,23 @@ describe('fetchSnapshot', () => {
     await expect(client(fetchImpl).fetchSnapshot()).rejects.toThrow(/timed out after 1000 ms/);
   });
 
+  it('times out when the body stalls after the headers arrived', async () => {
+    const fetchImpl = vi.fn().mockImplementation((_url: string, init: RequestInit) => Promise.resolve(
+      new Response(new ReadableStream({
+        start(controller) {
+          init.signal?.addEventListener('abort', () => controller.error(init.signal?.reason));
+        }
+      }), { status: 200 })
+    ));
+    const stalled = new MarketplaceApiClient({
+      baseUrl: 'https://api.example.com/api',
+      fetchImpl: fetchImpl as unknown as FetchLike,
+      timeoutMs: 50
+    });
+
+    await expect(stalled.fetchSnapshot()).rejects.toThrow(/timed out after 50 ms/);
+  });
+
   it('passes an abort signal so the request can be cancelled', async () => {
     const fetchImpl = vi.fn().mockResolvedValue(jsonResponse(envelope([])));
 

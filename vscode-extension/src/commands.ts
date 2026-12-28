@@ -32,7 +32,6 @@ async function quickSearch(store: DatasetStore): Promise<void> {
   picker.title = 'Search GitHub Actions';
   picker.placeholder = 'Search by owner, action name, or type (e.g. docker, composite)';
   picker.matchOnDescription = true;
-  // The index already ranks and filters; VS Code's own filtering would fight it.
   picker.ignoreFocusOut = false;
 
   const update = (): void => {
@@ -44,7 +43,10 @@ async function quickSearch(store: DatasetStore): Promise<void> {
 
     picker.items = index.search(picker.value, { limit: 30, includeArchived: true }).map((result) => ({
       label: result.ref,
-      description: result.latestVersion ?? 'no published version',
+      // The index already ranks and filters. Without this, VS Code filters again
+      // on the label and hides matches for a query such as "terraform lint".
+      alwaysShow: true,
+      description: result.latestVersion ?? 'version unknown',
       detail: [
         result.latestSha ? `SHA ${result.latestSha.slice(0, 10)}` : 'no commit SHA in dataset',
         result.publishedAt ? `published ${result.publishedAt.slice(0, 10)}` : 'publish date unknown',
@@ -161,7 +163,7 @@ async function showDatasetInfo(store: DatasetStore, output: vscode.LogOutputChan
     `  actions: ${stats.total}`,
     `  generated: ${status.generatedAt} (${status.age})`,
     `  last synced: ${status.lastSyncedAt}`,
-    `  with a published version: ${stats.withLatestVersion}`,
+    `  with a known version: ${stats.withLatestVersion}`,
     `  with a commit SHA: ${stats.withSha} (${shaPercent}%)`,
     `  verified: ${stats.verified}`,
     `  archived: ${stats.archived}`,

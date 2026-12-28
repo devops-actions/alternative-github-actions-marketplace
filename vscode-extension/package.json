@@ -3,9 +3,8 @@
   "displayName": "Alternative GitHub Actions Marketplace",
   "description": "Browse the alternative GitHub Actions marketplace offline, and give AI agents the real latest version and commit SHA of any action.",
   "version": "0.1.0",
-  "publisher": "devops-actions",
+  "publisher": "RobBos",
   "license": "CC0-1.0",
-  "private": true,
   "icon": "media/icon.png",
   "engines": {
     "vscode": "^1.99.0",
@@ -263,16 +262,18 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "coverage": "vitest run --coverage",
-    "package": "npx --yes @vscode/vsce@^3 package --out actions-marketplace.vsix"
+    "package": "vsce package --no-dependencies --baseContentUrl https://github.com/devops-actions/alternative-github-actions-marketplace/blob/main/vscode-extension --baseImagesUrl https://raw.githubusercontent.com/devops-actions/alternative-github-actions-marketplace/main/vscode-extension --out actions-marketplace.vsix"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@types/node": "^26.6.12",
     "@types/vscode": "^1.99.0",
     "@vitest/coverage-v8": "^5.1.2",
+    "@vscode/vsce": "^4.1.1",
     "esbuild": "^0.28.2",
     "eslint": "^10.17.0",
     "globals": "^17.15.1",
+    "ovsx": "^1.5.0",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.77.0",
     "vitest": "^5.0.0"

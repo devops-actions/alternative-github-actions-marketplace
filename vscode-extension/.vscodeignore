@@ -11,6 +11,8 @@ esbuild.mjs
 eslint.config.mjs
 vitest.config.mts
 tsconfig.json
+RELEASING.md
+release-notes.md
 **/*.map
 **/*.ts
 !dist/extension.js

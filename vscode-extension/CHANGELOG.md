@@ -1,11 +1,11 @@
 # Changelog
 
-## 0.1.0 - unreleased
+## 0.1.0
 
 Initial version.
 
 - Downloads a compact snapshot of the whole marketplace dataset from
-  `GET /api/actions/snapshot` and caches it in the extension's global storage.
+  `GET /api/actions/versions` and caches it in the extension's global storage.
 - Refreshes at most once a day using a conditional request, keeps the previous
   dataset when a refresh fails, and backs off for an hour after a failure.
 - Contributes four language model tools so AI agents can resolve real action

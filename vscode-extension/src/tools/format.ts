@@ -48,7 +48,7 @@ function formatResolution(resolution: VersionResolution): string {
     lines.push(`    ${label}: ${value}`);
   };
 
-  push('latest version', resolution.latestVersion ?? 'none published (no releases or tags)');
+  push('latest version', resolution.latestVersion ?? 'UNKNOWN - the dataset has no version for this action; it may still have releases on GitHub');
   push(
     'latest commit SHA',
     resolution.latestSha ?? 'UNKNOWN - the dataset has no SHA for this version; do not substitute another SHA'
@@ -69,6 +69,12 @@ function formatResolution(resolution: VersionResolution): string {
       push('up to date', 'yes');
     } else if (resolution.isLatest === false) {
       push('up to date', `no - newer version available (${resolution.latestVersion})`);
+    } else if (resolution.pinIsNewer) {
+      push(
+        'up to date',
+        `unknown - the pin is newer than the latest version in the dataset (${resolution.latestVersion}), `
+          + 'which can lag behind GitHub; do not downgrade it'
+      );
     } else {
       push('up to date', 'unknown - the dataset cannot compare this pin');
     }
@@ -147,7 +153,7 @@ export function formatSearchResults(
   const lines = results.map((result) => {
     const parts = [
       `- ${result.ref}`,
-      `    latest version: ${result.latestVersion ?? 'none published'}`,
+      `    latest version: ${result.latestVersion ?? 'UNKNOWN - not in the dataset'}`,
       `    latest commit SHA: ${result.latestSha ?? 'UNKNOWN - do not substitute another SHA'}`,
       `    latest published: ${result.publishedAt ?? 'unknown'}`,
       `    type: ${result.actionType ?? 'unknown'}`,
@@ -193,7 +199,7 @@ export function formatStats(stats: DatasetStats, provenance: DatasetProvenance):
     `archived: ${stats.archived.toLocaleString('en-US')}`,
     `with an OpenSSF scorecard: ${stats.withOssf.toLocaleString('en-US')}`,
     `average OpenSSF score: ${stats.averageOssfScore ?? 'not available'}`,
-    `with a published version: ${stats.withLatestVersion.toLocaleString('en-US')}`,
+    `with a known version: ${stats.withLatestVersion.toLocaleString('en-US')}`,
     `with a resolvable commit SHA: ${stats.withSha.toLocaleString('en-US')} (${shaCoverage}% of actions that have a version)`,
     '',
     'The remaining actions store version tags without commit SHAs upstream, so SHA pinning cannot be '
@@ -261,7 +267,7 @@ export function formatActionDetail(
     );
   }
   if (versions.length === 0 && tags.length === 0) {
-    lines.push('', 'No releases or tags are recorded for this action.');
+    lines.push('', 'The dataset has no releases or tags for this action. It may still have them on GitHub.');
   }
 
   return lines.join('\n');

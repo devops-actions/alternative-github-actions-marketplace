@@ -56,6 +56,11 @@ export interface VersionResolution {
    * dataset cannot tell - never guessed.
    */
   isLatest?: boolean | null;
+  /**
+   * True when the pin is a higher version than the dataset's latest. The dataset
+   * lags upstream, so this means the dataset is behind, not the workflow.
+   */
+  pinIsNewer?: boolean;
   archived?: boolean;
   disabled?: boolean;
   verified?: boolean;
@@ -72,6 +77,30 @@ const MAX_SEARCH_LIMIT = 50;
 
 /** Matches a floating tag such as `v4` or `4`. */
 const MAJOR_ONLY_PATTERN = /^v?(\d+)$/i;
+
+/** Matches a floating minor tag such as `v4.1`. */
+const MINOR_ONLY_PATTERN = /^v?(\d+\.\d+)$/i;
+
+/** Matches a plain numeric version. Pre-releases are left out on purpose. */
+const NUMERIC_VERSION_PATTERN = /^v?(\d+(?:\.\d+){0,2})$/i;
+
+/** True when `tag` is a higher numeric version than `latest`; false when unsure. */
+function isNewerVersion(tag: string, latest: string): boolean {
+  const tagParts = tag.match(NUMERIC_VERSION_PATTERN)?.[1].split('.').map(Number);
+  const latestParts = latest.match(NUMERIC_VERSION_PATTERN)?.[1].split('.').map(Number);
+  if (!tagParts || !latestParts) {
+    return false;
+  }
+
+  // Only compare the parts both sides spell out: `v4.1` against a dataset that
+  // only knows `v4` is not evidence of a newer version.
+  for (let i = 0; i < Math.min(tagParts.length, latestParts.length); i += 1) {
+    if (tagParts[i] !== latestParts[i]) {
+      return tagParts[i] > latestParts[i];
+    }
+  }
+  return false;
+}
 
 /**
  * Normalizes text for search the same way the website does, so a query typed in
@@ -198,17 +227,24 @@ export class ActionIndex {
     const requested = parsed.version;
     const requestedVersionTag = parsed.isSha && requested ? this.tagForSha(entry, requested) : null;
     const requestedSha = this.shaForVersion(entry, requested);
-    const isLatest = this.isLatest(entry, parsed);
+    const pinnedTag = parsed.isSha ? requestedVersionTag : requested;
+    const pinIsNewer = Boolean(pinnedTag && entry.latestVersion && isNewerVersion(pinnedTag, entry.latestVersion));
+    const isLatest = pinIsNewer ? null : this.isLatest(entry, parsed);
 
-    const recommendedRef = formatPinnedRef(
-      entry.owner,
-      // Report the sub-path spelling the caller used, so a suggestion can be
-      // pasted straight back into the workflow.
-      parsed.subPath ? parsed.name : entry.name,
-      parsed.subPath,
-      entry.latestSha ?? '',
-      entry.latestVersion
-    );
+    // Report the sub-path spelling the caller used, so a suggestion can be
+    // pasted straight back into the workflow.
+    const refName = parsed.subPath ? parsed.name : entry.name;
+    const refPath = parsed.subPath ? `${refName}/${parsed.subPath}` : refName;
+
+    let recommendedRef: string | undefined;
+    if (pinIsNewer) {
+      // Suggesting the dataset's version here would be a downgrade.
+      recommendedRef = undefined;
+    } else if (entry.latestSha) {
+      recommendedRef = formatPinnedRef(entry.owner, refName, parsed.subPath, entry.latestSha, entry.latestVersion);
+    } else if (entry.latestVersion) {
+      recommendedRef = `${entry.owner}/${refPath}@${entry.latestVersion}`;
+    }
 
     return {
       input: parsed.raw,
@@ -223,17 +259,14 @@ export class ActionIndex {
       requestedSha,
       requestedVersionTag,
       isLatest,
+      pinIsNewer,
       archived: entry.archived,
       disabled: entry.disabled,
       verified: entry.verified,
       actionType: entry.actionType,
       ossfScore: entry.ossfScore,
       dependents: entry.dependents,
-      recommendedRef: entry.latestSha
-        ? recommendedRef
-        : entry.latestVersion
-          ? `${parsed.subPath ? `${entry.owner}/${entry.name}/${parsed.subPath}` : `${entry.owner}/${entry.name}`}@${entry.latestVersion}`
-          : undefined,
+      recommendedRef,
       url: actionUrl(entry.owner, entry.name)
     };
   }
@@ -305,6 +338,13 @@ export class ActionIndex {
         return true;
       }
       return this.compareTagToLatest(tag, entry.latestVersion);
+    }
+
+    // `v4.1` floats within its minor the way `v4` floats within its major. Only
+    // for tag pins: a SHA does not move along with the tag it once matched.
+    const minor = parsed.version.match(MINOR_ONLY_PATTERN)?.[1];
+    if (minor && entry.latestVersion.toLowerCase().replace(/^v/, '').startsWith(`${minor}.`)) {
+      return true;
     }
 
     return this.compareTagToLatest(parsed.version, entry.latestVersion);

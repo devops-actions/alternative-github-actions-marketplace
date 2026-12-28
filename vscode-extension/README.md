@@ -73,12 +73,14 @@ Is actions/checkout@v3 still safe to use? #actionDetails
 
 ### How the tools avoid making things up
 
-The dataset does not have a commit SHA for every action - roughly half of the
-records store version tags as plain strings with no SHA attached upstream. When
+The dataset does not have a commit SHA for every action - about a third of the
+actions with a known version store it as a plain string with no SHA attached. When
 the SHA is unknown, the tools say so in those words and instruct the model not to
 substitute one. The same applies to "is this pin current": if the dataset cannot
-tell (an unrecognised SHA, an action with no releases), the answer is `unknown`,
-never a guess in either direction.
+tell (an unrecognised SHA, an action with no version in the dataset), the answer is
+`unknown`, never a guess in either direction. A pin that is newer than the dataset's
+latest version is also `unknown`: the dataset is behind, so the tools say not to
+downgrade it.
 
 Every tool response also states when the dataset was generated and how old that
 is, so the model can qualify its answer rather than presenting day-old data as
@@ -99,7 +101,7 @@ The extension does not query the API per action. It downloads one compact
 snapshot of the whole marketplace from the versions feed and searches it locally.
 
 ```text
-first run          GET /api/actions/versions                     -> 200, ~1.6 MB gzipped
+first run          GET /api/actions/versions                     -> 200, ~3 MB gzipped
 daily thereafter   GET /api/actions/versions  If-None-Match: "…" -> 304, no body
 server rebuild     GET /api/actions/versions  If-None-Match: "…" -> 200, new snapshot
 ```
@@ -179,6 +181,8 @@ npm run lint          # eslint
 npm test              # vitest, unit tests for the pure modules
 npm run package       # produce a .vsix
 ```
+
+Publishing is described in [RELEASING.md](RELEASING.md).
 
 The modules under `src/data` and `src/tools/format.ts` deliberately have no
 `vscode` imports, so all the behaviour agents depend on - reference parsing,
