@@ -602,6 +602,13 @@ Returns an array of actions from the marketplace. Works in both HTTP API and Dir
 **Parameters:**
 - `options` (object, optional):
   - `owner` (string, optional): Filter actions by owner/organization name
+  - `limit` (number, optional, HTTP API mode): Return at most this many actions
+  - `signal` (AbortSignal, optional, HTTP API mode): Covers the whole listing; by default each page times out after 120 seconds
+
+Without `limit`, HTTP API mode walks `GET /api/actions/list` in pages of 1000 and
+returns the combined result. Do not call that endpoint without `limit` yourself: the
+unpaged response no longer completes at the current dataset size. If you only
+need the number of actions, read `total` from `GET /api/actions/stats`.
 
 **Returns:** Promise resolving to array of action objects:
 ```javascript

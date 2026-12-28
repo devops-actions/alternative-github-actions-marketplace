@@ -4,6 +4,9 @@ const { MarketplaceApiError } = require('../lib/errors');
 const { normalizePartitionKey } = require('../lib/keyUtils');
 const { prepareActionEntity } = require('../lib/actionPayloadStore');
 
+// Matches the Table Storage page cap, so each request costs one table query.
+const HTTP_LIST_PAGE_SIZE = 1000;
+
 class ActionsMarketplaceClient {
   constructor(options = {}) {
     if (options.apiUrl) {
@@ -176,31 +179,46 @@ class ActionsMarketplaceClient {
   }
 
   async _listViaHttp(options = {}) {
-    const owner = options.owner;
-    const limit = options.limit;
-    let url = `${this.apiUrl}/api/actions/list`;
-
-    const query = new URLSearchParams();
-    if (owner) {
-      query.set('owner', owner);
+    const parsedLimit = Number(options.limit);
+    if (options.limit != null && Number.isFinite(parsedLimit) && parsedLimit > 0) {
+      const { items } = await this._fetchListPage(options, Math.floor(parsedLimit));
+      return items;
     }
-    if (limit != null) {
-      const parsed = Number(limit);
-      if (Number.isFinite(parsed) && parsed > 0) {
-        query.set('limit', String(Math.floor(parsed)));
+
+    // Without a limit the endpoint serializes the whole table in one response,
+    // which no longer finishes within the gateway timeout. Walk it in pages.
+    const actions = [];
+    let cursor = null;
+    do {
+      const page = await this._fetchListPage(options, HTTP_LIST_PAGE_SIZE, cursor);
+      actions.push(...page.items);
+      if (page.nextCursor && page.nextCursor === cursor) {
+        throw new Error('Failed to list actions via HTTP API: pagination cursor did not advance');
       }
+      cursor = page.nextCursor;
+    } while (cursor);
+
+    return actions;
+  }
+
+  async _fetchListPage(options, limit, cursor) {
+    const query = new URLSearchParams();
+    if (options.owner) {
+      query.set('owner', options.owner);
+    }
+    query.set('limit', String(limit));
+    if (cursor) {
+      query.set('cursor', cursor);
     }
     if (this.functionKey) {
       query.set('code', this.functionKey);
     }
-    const queryString = query.toString();
-    if (queryString) {
-      url += `?${queryString}`;
-    }
 
+    // The default timeout applies per page; a caller-supplied signal covers
+    // the whole listing.
     const signal = options.signal !== undefined ? options.signal : AbortSignal.timeout(120_000);
 
-    const response = await fetch(url, {
+    const response = await fetch(`${this.apiUrl}/api/actions/list?${query}`, {
       method: 'GET',
       headers: {
         'Accept': 'application/json'
@@ -215,15 +233,14 @@ class ActionsMarketplaceClient {
 
     const body = await response.json();
 
-    // The endpoint returns a plain array when no `limit` is requested, or a
-    // paginated `{ items, nextCursor }` envelope when `limit` (and optionally
-    // `cursor`) is used. Normalize both shapes to a plain array for callers.
+    // Backends without pagination support ignore `limit` and return everything
+    // as a plain array.
     if (Array.isArray(body)) {
-      return body;
+      return { items: body, nextCursor: null };
     }
 
     if (body && Array.isArray(body.items)) {
-      return body.items;
+      return { items: body.items, nextCursor: body.nextCursor || null };
     }
 
     throw new Error('Invalid response format: expected an array of actions');

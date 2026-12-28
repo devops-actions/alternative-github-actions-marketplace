@@ -420,19 +420,21 @@ jobs:
             sleep 5
           done
 
-          # Warm up /actions/list (large 16MB+ payload). Give it more time.
-          echo "Warming up /actions/list (large payload, may take a while)..."
+          # Warm up /actions/snapshot, the feed the overview page loads. A 503
+          # means the blob has not been built yet. The unpaged /actions/list is
+          # deliberately not checked: it no longer finishes within the gateway
+          # timeout, and nothing in the UI depends on it.
+          echo "Warming up /actions/snapshot..."
           for i in $(seq 1 10); do
-            echo "Attempt $i/10 - list"
-            code=$(curl -sS -o /tmp/actions-list.json -w "%{http_code}" \
-              --connect-timeout 10 --max-time 180 \
-              "$API_BASE_URL/actions/list" || true)
+            echo "Attempt $i/10 - snapshot"
+            code=$(curl -sS --compressed -o /tmp/actions-snapshot.json -w "%{http_code}" \
+              --connect-timeout 10 --max-time 60 \
+              "$API_BASE_URL/actions/snapshot" || true)
             if [ "$code" = "200" ]; then
-              listSize=$(stat -c%s /tmp/actions-list.json 2>/dev/null || stat -f%z /tmp/actions-list.json 2>/dev/null || echo "0")
-              echo "Actions list ready (size: ${listSize} bytes)"
+              echo "Actions snapshot ready (size: $(wc -c < /tmp/actions-snapshot.json) bytes)"
               break
             else
-              echo "List not ready yet (http=$code)"
+              echo "Snapshot not ready yet (http=$code)"
             fi
             sleep 10
           done
@@ -481,28 +483,28 @@ jobs:
             --name "$FUNCTION_APP_NAME" \
             --query "[?name=='CORS_ALLOWED_ORIGINS' || name=='CORS_ALLOW_ORIGINS'].{name:name,value:value}" -o table || true
 
-          echo "--- GET /actions/list with Origin header ---"
-          getCode=$(curl -sS -D /tmp/actions-list.headers -o /tmp/actions-list.json -w "%{http_code}" \
+          echo "--- GET /actions/snapshot with Origin header ---"
+          getCode=$(curl -sS --compressed -D /tmp/actions-snapshot.headers -o /tmp/actions-snapshot.json -w "%{http_code}" \
             -H "Origin: $FRONTEND_BASE_URL" \
-            "$API_BASE_URL/actions/list" || true)
-          sed -n '1,25p' /tmp/actions-list.headers || true
+            "$API_BASE_URL/actions/snapshot" || true)
+          sed -n '1,25p' /tmp/actions-snapshot.headers || true
           if [ "$getCode" != "200" ]; then
-            echo "::error::GET /actions/list failed (http=$getCode)"
+            echo "::error::GET /actions/snapshot failed (http=$getCode)"
             exit 1
           fi
 
-          echo "--- OPTIONS preflight /actions/list ---"
-          optCode=$(curl -sS -D /tmp/actions-list.options.headers -o /dev/null -w "%{http_code}" -X OPTIONS \
+          echo "--- OPTIONS preflight /actions/snapshot ---"
+          optCode=$(curl -sS -D /tmp/actions-snapshot.options.headers -o /dev/null -w "%{http_code}" -X OPTIONS \
             -H "Origin: $FRONTEND_BASE_URL" \
             -H "Access-Control-Request-Method: GET" \
             -H "Access-Control-Request-Headers: content-type" \
-            "$API_BASE_URL/actions/list" || true)
-          sed -n '1,25p' /tmp/actions-list.options.headers || true
+            "$API_BASE_URL/actions/snapshot" || true)
+          sed -n '1,25p' /tmp/actions-snapshot.options.headers || true
           # Accept 204 or 200 from some hosting configurations; treat other codes as failure.
           if [ "$optCode" != "204" ] && [ "$optCode" != "200" ]; then
-            echo "::error::OPTIONS preflight for /actions/list failed (http=$optCode)."
+            echo "::error::OPTIONS preflight for /actions/snapshot failed (http=$optCode)."
             echo "--- OPTIONS response headers ---"
-            sed -n '1,200p' /tmp/actions-list.options.headers || true
+            sed -n '1,200p' /tmp/actions-snapshot.options.headers || true
             exit 1
           fi
 
