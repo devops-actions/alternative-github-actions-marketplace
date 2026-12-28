@@ -6,14 +6,40 @@ and token-free setup as
 
 ## One-time setup
 
-1. **VS Code Marketplace:** on the `RobBos` publisher, add a Trusted Publishing
-   policy for the repository `devops-actions/alternative-github-actions-marketplace`
-   and the workflow file `vscode-extension-release.yml`, without an environment.
-2. **Open VSX:** on the `RobBos` namespace, add a
-   [trusted publisher](https://open-vsx.org/user-settings/trusted-publishers) for the
-   same repository and workflow file, with the environment `open-vsx`.
-3. **GitHub:** create the environment `open-vsx` in this repository and allow only the
+1. **GitHub:** the environment `open-vsx` exists in this repository and allows only the
    `main` branch.
+2. **VS Code Marketplace:** open the `RobBos` publisher on the
+   [management page](https://marketplace.visualstudio.com/manage), go to
+   **Trusted Publishing** and create a policy:
+
+   | Field | Value |
+   |---|---|
+   | Policy name | `actions-marketplace release` |
+   | Repository owner | `devops-actions` |
+   | Repository | `alternative-github-actions-marketplace` |
+   | Workflow | `vscode-extension-release.yml` |
+   | Environment | leave empty |
+
+3. **Open VSX:** follow [First release](#first-release). Open VSX only accepts a trusted
+   publisher for an extension that already has a published version.
+
+## First release
+
+1. Run the **Release VS Code Extension** workflow from `main` with **Publish to Open VSX**
+   turned off.
+2. Download `actions-marketplace.vsix` from the GitHub release it created, and publish that
+   file to Open VSX by hand, signed in as an owner of the `RobBos` namespace.
+3. Add a [trusted publisher](https://open-vsx.org/user-settings/trusted-publishers) for
+   `RobBos.actions-marketplace`:
+
+   | Field | Value |
+   |---|---|
+   | Organization or user name | `devops-actions` |
+   | Repository name | `alternative-github-actions-marketplace` |
+   | Workflow filename | `vscode-extension-release.yml` |
+   | Environment name | `open-vsx` |
+
+From the second release on, the workflow publishes to both.
 
 ## Every release
 
