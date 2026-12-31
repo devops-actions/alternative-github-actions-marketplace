@@ -26,6 +26,9 @@ env:
   AZURE_CORE_NO_COLOR: true
   AZURE_EXTENSION_USE_DYNAMIC_INSTALL: false
 
+permissions:
+  contents: read
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
@@ -35,6 +38,11 @@ jobs:
       id-token: write
       contents: read
     steps:
+      - name: Harden the runner (Audit all outbound calls)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+
       - name: Validate required variables
         env:
           DEPLOY_ENVIRONMENT: ${{ vars.DEPLOY_ENVIRONMENT }}
