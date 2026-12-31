@@ -80,6 +80,8 @@ function readLatestRelease(payload) {
 // Tri-state field collected by actions-marketplace-checks (issue #264); any
 // other value (missing, or a future/unexpected string) means "not checked
 // yet" as far as the UI is concerned, so it is not carried through as-is.
+// No page shows it: GitHub only returns this setting to repository admins, so it
+// stays 'unknown' for third-party actions. The UI uses the release coverage below.
 function readImmutableReleasePolicy(payload) {
   const value = payload.immutableReleasePolicy;
   return value === 'enabled' || value === 'disabled' || value === 'unknown'
