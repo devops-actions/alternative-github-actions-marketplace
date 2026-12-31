@@ -3,6 +3,9 @@ name: Release VS Code Extension
 # Manual only. Builds the VSIX, attests it, creates a GitHub release, and publishes
 # the same file to the VS Code Marketplace and Open VSX.
 #
+# The file on a published release is never replaced. A rerun publishes that file again
+# when it has the same contents as the new build, and stops when it does not.
+#
 # Publishing uses Trusted Publishing (OIDC), so there are no tokens to store. Both
 # registries trust this repository plus this file name: renaming the file breaks
 # publishing until the policies are updated. See vscode-extension/RELEASING.md.
@@ -47,6 +50,11 @@ jobs:
       run:
         working-directory: vscode-extension
     steps:
+      - name: Harden the runner (Audit all outbound calls)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -108,7 +116,15 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    outputs:
+      reused: ${{ steps.release.outputs.reused }}
+      sha256: ${{ steps.release.outputs.sha256 }}
     steps:
+      - name: Harden the runner (Audit all outbound calls)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+
       - name: Download VSIX
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -116,7 +132,8 @@ jobs:
 
       # Created with GITHUB_TOKEN on purpose: such a release does not trigger
       # publish-npm.yml, which publishes the backend package on every release.
-      - name: Create release
+      - name: Create or verify release
+        id: release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -124,17 +141,57 @@ jobs:
           VERSION: ${{ needs.build.outputs.version }}
           PRE_RELEASE: ${{ inputs.pre_release }}
         run: |
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "Release $TAG already exists, updating its VSIX."
-            gh release upload "$TAG" actions-marketplace.vsix --clobber
+          VSIX=actions-marketplace.vsix
+
+          # The list includes drafts. Any API error stops the job here, so it is never
+          # mistaken for "no release yet". One line per release: is it a draft?
+          DRAFTS=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" \
+            --jq '.[] | select(.tag_name == env.TAG) | .draft')
+
+          if grep -qx false <<< "$DRAFTS"; then
+            echo "Release $TAG is already published, comparing its VSIX with this build."
+            mkdir published
+            if ! gh release download "$TAG" --pattern "$VSIX" --dir published; then
+              echo "::error::Could not download $VSIX from the published release $TAG. Try again, and if the release has no such file, bump the version in vscode-extension/package.json."
+              exit 1
+            fi
+            # Two builds of the same source differ in zip timestamps, so compare the contents.
+            unzip -q "$VSIX" -d built-files
+            unzip -q "published/$VSIX" -d published-files
+            if ! diff -rq published-files built-files; then
+              echo "::error::Release $TAG is already published with a different VSIX, and a published file is never replaced. Bump the version in vscode-extension/package.json. To finish publishing $VERSION itself, use 'Re-run failed jobs' on the run that created the release."
+              exit 1
+            fi
+            echo "Same contents. The registries get the file from the release."
+            REUSED=true
+            RELEASED="published/$VSIX"
           else
-            gh release create "$TAG" actions-marketplace.vsix \
-              --target "$GITHUB_SHA" \
-              --title "VS Code extension v$VERSION" \
-              --notes-file release-notes.md \
-              --latest=false \
-              --prerelease="$PRE_RELEASE"
+            # A draft is left over from a run that stopped halfway, and can still change.
+            if [ -z "$DRAFTS" ]; then
+              gh release create "$TAG" --draft \
+                --target "$GITHUB_SHA" \
+                --title "VS Code extension v$VERSION" \
+                --notes-file release-notes.md \
+                --prerelease="$PRE_RELEASE"
+            else
+              echo "Release $TAG is still a draft, finishing it with this build."
+              gh release edit "$TAG" \
+                --target "$GITHUB_SHA" \
+                --title "VS Code extension v$VERSION" \
+                --notes-file release-notes.md \
+                --prerelease="$PRE_RELEASE"
+            fi
+            gh release upload "$TAG" "$VSIX" --clobber
+            # Last step: with immutable releases nothing can change after this.
+            gh release edit "$TAG" --draft=false --latest=false
+            REUSED=false
+            RELEASED="$VSIX"
           fi
+
+          {
+            echo "reused=$REUSED"
+            echo "sha256=$(sha256sum "$RELEASED" | cut -d ' ' -f 1)"
+          } >> "$GITHUB_OUTPUT"
 
   # No environment here: it would change the OIDC claims the Marketplace policy checks.
   publish-marketplace:
@@ -147,6 +204,11 @@ jobs:
       attestations: read
       id-token: write # Trusted Publishing
     steps:
+      - name: Harden the runner (Audit all outbound calls)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -162,11 +224,16 @@ jobs:
         working-directory: vscode-extension
         run: npm ci --ignore-scripts
 
-      - name: Download VSIX
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: vsix-release
-          path: release
+      # From the release and not from this run's build, so every rerun publishes the same file.
+      - name: Download VSIX from the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: vscode/v${{ needs.build.outputs.version }}
+          EXPECTED_SHA256: ${{ needs.release.outputs.sha256 }}
+        run: |
+          gh release download "$TAG" --pattern actions-marketplace.vsix --dir release
+          echo "$EXPECTED_SHA256  release/actions-marketplace.vsix" | sha256sum --check --strict
 
       - name: Verify attestation
         env:
@@ -193,6 +260,11 @@ jobs:
       attestations: read
       id-token: write # Trusted Publishing
     steps:
+      - name: Harden the runner (Audit all outbound calls)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -208,11 +280,16 @@ jobs:
         working-directory: vscode-extension
         run: npm ci --ignore-scripts
 
-      - name: Download VSIX
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: vsix-release
-          path: release
+      # From the release and not from this run's build, so every rerun publishes the same file.
+      - name: Download VSIX from the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: vscode/v${{ needs.build.outputs.version }}
+          EXPECTED_SHA256: ${{ needs.release.outputs.sha256 }}
+        run: |
+          gh release download "$TAG" --pattern actions-marketplace.vsix --dir release
+          echo "$EXPECTED_SHA256  release/actions-marketplace.vsix" | sha256sum --check --strict
 
       - name: Verify attestation
         env:
@@ -236,6 +313,11 @@ jobs:
     runs-on: ubuntu-latest
     permissions: {}
     steps:
+      - name: Harden the runner (Audit all outbound calls)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+
       - name: Download VSIX
         if: needs.build.result == 'success'
         continue-on-error: true # the summary is still useful without the file details
@@ -249,6 +331,8 @@ jobs:
           PRE_RELEASE: ${{ inputs.pre_release }}
           BUILD_RESULT: ${{ needs.build.result }}
           RELEASE_RESULT: ${{ needs.release.result }}
+          RELEASE_REUSED: ${{ needs.release.outputs.reused }}
+          RELEASE_SHA256: ${{ needs.release.outputs.sha256 }}
           MARKETPLACE_RESULT: ${{ needs.publish-marketplace.result }}
           MARKETPLACE_WANTED: ${{ inputs.publish_marketplace }}
           OPEN_VSX_RESULT: ${{ needs.publish-open-vsx.result }}
@@ -272,6 +356,11 @@ jobs:
             echo "| $1 | $status |"
           }
 
+          RELEASE_NOTE=""
+          if [ "$RELEASE_REUSED" = "true" ]; then
+            RELEASE_NOTE=", already published, its file was used again"
+          fi
+
           {
             echo "## VS Code extension ${VERSION:+v$VERSION}"
             echo
@@ -282,7 +371,7 @@ jobs:
             echo "| Step | Result |"
             echo "|---|---|"
             row "Build and attest" "$BUILD_RESULT" true "Built from [\`${GITHUB_SHA:0:7}\`]($REPO_URL/commit/$GITHUB_SHA)"
-            row "GitHub release" "$RELEASE_RESULT" true "[vscode/v$VERSION]($REPO_URL/releases/tag/vscode/v$VERSION)"
+            row "GitHub release" "$RELEASE_RESULT" true "[vscode/v$VERSION]($REPO_URL/releases/tag/vscode/v$VERSION)$RELEASE_NOTE"
             # The publish steps also succeed when the version was already there.
             row "VS Code Marketplace" "$MARKETPLACE_RESULT" "$MARKETPLACE_WANTED" \
               "v$VERSION is on the [Marketplace](https://marketplace.visualstudio.com/items?itemName=$EXTENSION)"
@@ -293,7 +382,8 @@ jobs:
               echo
               echo "**File:** \`actions-marketplace.vsix\`, $(( ($(stat -c %s actions-marketplace.vsix) + 512) / 1024 )) KB"
               echo
-              echo "**SHA-256:** \`$(sha256sum actions-marketplace.vsix | cut -d ' ' -f 1)\`"
+              # The released file can come from an earlier build, with other zip timestamps.
+              echo "**SHA-256:** \`${RELEASE_SHA256:-$(sha256sum actions-marketplace.vsix | cut -d ' ' -f 1)}\`"
             fi
             if [ -f release-notes.md ]; then
               echo
