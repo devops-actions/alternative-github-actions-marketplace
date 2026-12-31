@@ -1,0 +1,25 @@
+name: "Issue/PR Tag"
+
+on:
+  issues:
+    types: [opened, edited]
+  pull_request:
+    types: [opened, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  notify:
+    uses: devops-actions/.github/.github/workflows/issue-pr-tag.yml@b26f60b4f709db6d50029b39ac86ca193bb4f989 # v1.4.0
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    with:
+      org_name: ${{ vars.FIXED_ORG_NAME }}
+      tag_team: ${{ vars.TAG_TEAM }}
+      issue: ${{ github.event.issue.number }}
+      pr: ${{ github.event.pull_request.number }}
+    secrets:
+      token: ${{ secrets.GITHUB_TOKEN }}
