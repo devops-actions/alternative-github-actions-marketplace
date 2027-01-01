@@ -15,12 +15,19 @@ env:
 
 permissions:
   contents: read
-  packages: write
 
 jobs:
   publish:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     steps:
+      - name: Harden the runner (Audit all outbound calls)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -60,19 +67,19 @@ jobs:
 
       - name: Extract version from tag
         id: version
+        env:
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
         run: |
-          if [ "${{ github.event_name }}" = "release" ]; then
-            TAG="${{ github.event.release.tag_name }}"
-          else
-            TAG="${{ inputs.tag }}"
-          fi
           # Remove 'v' prefix if present
           VERSION="${TAG#v}"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "Publishing version: $VERSION"
 
       - name: Update package version
-        run: npm version ${{ steps.version.outputs.version }} --no-git-tag-version
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        # The tag of an immutable release cannot move, so accept a version that is already set.
+        run: npm version "$VERSION" --no-git-tag-version --allow-same-version
         working-directory: ${{ env.PACKAGE_DIR }}
 
       - name: Publish to GitHub Packages
@@ -83,7 +90,9 @@ jobs:
 
       - name: Create GitHub deployment status
         if: github.event_name == 'release'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
           echo "Package published successfully!"
-          echo "Version: ${{ steps.version.outputs.version }}"
+          echo "Version: $VERSION"
           echo "Package: @devops-actions/actions-marketplace-client"

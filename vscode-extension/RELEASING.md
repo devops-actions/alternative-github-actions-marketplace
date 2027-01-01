@@ -48,9 +48,24 @@ From the second release on, the workflow publishes to both.
    `CHANGELOG.md`. The workflow stops when that section is missing.
 2. After merging, run the **Release VS Code Extension** workflow from `main`.
 
-The workflow builds and attests one VSIX, attaches it to a GitHub release tagged
-`vscode/v<version>`, and publishes that same file. Running it again for a version that
-is already published skips the publish step.
+The workflow builds and attests one VSIX, attaches it to a draft GitHub release tagged
+`vscode/v<version>`, and then publishes that release. Both registries get the file from
+the release.
 
 Let the workflow create the GitHub release. A release you create by hand also triggers
-`publish-npm.yml`, which publishes the backend package.
+`publish-npm.yml`, which is meant for the backend package.
+
+## When something fails
+
+The file on a published release is never replaced, so this also works with immutable
+releases.
+
+- **A registry publish failed:** use **Re-run failed jobs** on that run. It publishes the
+  file from the release. A registry that already has the version is skipped.
+- **The release step failed halfway:** run it again. A leftover draft is updated and then
+  published.
+- **You started a new run for a version that is already released:** the workflow compares
+  the contents of the new build with the file on the release. When they are the same, it
+  publishes the file from the release. When they differ, because the extension or the
+  pre-release setting changed, it stops: set a new version, or use **Re-run failed jobs**
+  on the original run to finish the old one.
